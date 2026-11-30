@@ -215,9 +215,108 @@ export function cleanupLegacyServices() {
   }
 }
 
+function escapeXmlText(raw) {
+  return String(raw || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+}
+
+export function resolveDaemonExtraEnv(env = process.env, { existsSyncImpl = fs.existsSync, homeDir = os.homedir() } = {}) {
+  const out = {};
+  const rawCa = typeof env?.NODE_EXTRA_CA_CERTS === 'string' ? env.NODE_EXTRA_CA_CERTS.trim() : '';
+  if (rawCa) {
+    const resolvedCa =
+      rawCa.startsWith('~/') || rawCa.startsWith('~\\')
+        ? path.join(homeDir, rawCa.slice(2))
+        : rawCa;
+    try {
+      if (existsSyncImpl(resolvedCa)) {
+        out.NODE_EXTRA_CA_CERTS = resolvedCa;
+      }
+    } catch {}
+  }
+  return out;
+}
+
+export function buildMacLaunchAgentPlist({
+  label = SERVICE_IDS.macLabel,
+  nodeExecPath,
+  wrapperDaemon,
+  pathEnv,
+  extraEnv = {},
+  logOut = SERVICE_IDS.macLogOut,
+  logErr = SERVICE_IDS.macLogErr
+}) {
+  const envEntries = [['PATH', pathEnv]];
+  for (const [k, v] of Object.entries(extraEnv || {})) {
+    if (!k || k === 'PATH' || v === undefined || v === null || String(v).trim() === '') continue;
+    envEntries.push([k, String(v)]);
+  }
+  const envXml = envEntries
+    .map(
+      ([k, v]) =>
+        `        <key>${escapeXmlText(k)}</key>\n        <string>${escapeXmlText(v)}</string>`
+    )
+    .join('\n');
+
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>${escapeXmlText(label)}</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>${escapeXmlText(nodeExecPath)}</string>
+        <string>--disable-warning=ExperimentalWarning</string>
+        <string>${escapeXmlText(wrapperDaemon)}</string>
+    </array>
+    <key>EnvironmentVariables</key>
+    <dict>
+${envXml}
+    </dict>
+    <key>RunAtLoad</key>
+    <true/>
+    <key>KeepAlive</key>
+    <true/>
+    <key>StandardOutPath</key>
+    <string>${escapeXmlText(logOut)}</string>
+    <key>StandardErrorPath</key>
+    <string>${escapeXmlText(logErr)}</string>
+</dict>
+</plist>
+`;
+}
+
+export function buildLinuxSystemdUnit({ nodeExecPath, wrapperDaemon, extraEnv = {} }) {
+  const envLines = [];
+  for (const [k, v] of Object.entries(extraEnv || {})) {
+    if (!k || v === undefined || v === null || String(v).trim() === '') continue;
+    const escaped = String(v).replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+    envLines.push(`Environment="${k}=${escaped}"`);
+  }
+  const envBlock = envLines.length > 0 ? `${envLines.join('\n')}\n` : '';
+  return `[Unit]
+Description=Antigravity Enhancer Localization, Open-In & Local Metrics Daemon
+After=default.target
+
+[Service]
+${envBlock}ExecStart="${nodeExecPath}" --disable-warning=ExperimentalWarning "${wrapperDaemon}"
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=default.target
+`;
+}
+
 export function registerSystemService(targetDir, wrapperDaemon) {
   const home = os.homedir();
   const nodeExecPath = resolveStableNodeExecPath();
+  const extraEnv = resolveDaemonExtraEnv(process.env, { homeDir: home });
   cleanupLegacyServices();
   stopActiveSystemService();
   stopRunningDaemonProcesses();
@@ -238,34 +337,13 @@ export function registerSystemService(targetDir, wrapperDaemon) {
     );
     const macPathEnv = `${toolboxScriptsDir}:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin`;
 
-    const plistContent = `<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-<dict>
-    <key>Label</key>
-    <string>${label}</string>
-    <key>ProgramArguments</key>
-    <array>
-        <string>${nodeExecPath}</string>
-        <string>--disable-warning=ExperimentalWarning</string>
-        <string>${wrapperDaemon}</string>
-    </array>
-    <key>EnvironmentVariables</key>
-    <dict>
-        <key>PATH</key>
-        <string>${macPathEnv}</string>
-    </dict>
-    <key>RunAtLoad</key>
-    <true/>
-    <key>KeepAlive</key>
-    <true/>
-    <key>StandardOutPath</key>
-    <string>${SERVICE_IDS.macLogOut}</string>
-    <key>StandardErrorPath</key>
-    <string>${SERVICE_IDS.macLogErr}</string>
-</dict>
-</plist>
-`;
+    const plistContent = buildMacLaunchAgentPlist({
+      label,
+      nodeExecPath,
+      wrapperDaemon,
+      pathEnv: macPathEnv,
+      extraEnv
+    });
     fs.writeFileSync(activePlist, plistContent, 'utf8');
     try {
       const uid = process.getuid ? process.getuid() : 501;
@@ -293,18 +371,11 @@ export function registerSystemService(targetDir, wrapperDaemon) {
     const systemdDir = path.join(home, '.config', 'systemd', 'user');
     fs.mkdirSync(systemdDir, { recursive: true });
     const serviceFile = path.join(systemdDir, SERVICE_IDS.linuxUnit);
-    const unitContent = `[Unit]
-Description=Antigravity Enhancer Localization, Open-In & Local Metrics Daemon
-After=default.target
-
-[Service]
-ExecStart="${nodeExecPath}" --disable-warning=ExperimentalWarning "${wrapperDaemon}"
-Restart=always
-RestartSec=3
-
-[Install]
-WantedBy=default.target
-`;
+    const unitContent = buildLinuxSystemdUnit({
+      nodeExecPath,
+      wrapperDaemon,
+      extraEnv
+    });
     fs.writeFileSync(serviceFile, unitContent, 'utf8');
     try {
       execSync(

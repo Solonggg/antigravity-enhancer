@@ -14,10 +14,19 @@ import {
   parseSemver,
   compareSemver,
   diffManifestUpdates,
+  isTlsCaError,
+  formatFetchError,
+  resolveProxyUrlForTarget,
+  fetchUrlBuffer,
   checkForUpdates,
   applyHotUpdate,
   stripInternalUpdatePayload
 } from '../core/daemon/updater.mjs';
+import {
+  resolveDaemonExtraEnv,
+  buildMacLaunchAgentPlist,
+  buildLinuxSystemdUnit
+} from '../core/installer/service.mjs';
 import { readLocalBaseVersion } from '../core/daemon/paths.mjs';
 import { buildManifest, verifyCoreIntegrity } from '../core/installer/manifest.mjs';
 
@@ -360,4 +369,166 @@ test('applyHotUpdate aborts with zero changes when downloaded file fails SHA-256
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test('formatFetchError unwraps nested fetch causes and isTlsCaError detects local issuer cert failures', async () => {
+  const tlsCause = Object.assign(new Error('unable to get local issuer certificate'), {
+    code: 'UNABLE_TO_GET_ISSUER_CERT_LOCALLY'
+  });
+  const fetchErr = new TypeError('fetch failed', { cause: tlsCause });
+  assert.equal(isTlsCaError(fetchErr), true);
+  assert.equal(
+    formatFetchError(fetchErr),
+    'fetch failed (UNABLE_TO_GET_ISSUER_CERT_LOCALLY: unable to get local issuer certificate)'
+  );
+
+  const aggInner = Object.assign(new Error('connect ECONNREFUSED 127.0.0.1:443'), { code: 'ECONNREFUSED' });
+  const aggErr = new TypeError('fetch failed', { cause: new AggregateError([aggInner], '') });
+  assert.equal(isTlsCaError(aggErr), false);
+  assert.equal(formatFetchError(aggErr), 'fetch failed (connect ECONNREFUSED 127.0.0.1:443)');
+
+  // checkForUpdates should surface the underlying cause instead of bare "fetch failed"
+  const dir = createFakeInstallDir({ version: '0.2.0', coreFiles: { 'daemon.mjs': 'console.log(1);\n' } });
+  try {
+    const failingFetch = async () => {
+      throw fetchErr;
+    };
+    const res = await checkForUpdates({ rootDir: dir, fetchImpl: failingFetch });
+    assert.equal(res.ok, false);
+    assert.match(res.error, /UNABLE_TO_GET_ISSUER_CERT_LOCALLY/);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('resolveProxyUrlForTarget honors HTTPS_PROXY/HTTP_PROXY/ALL_PROXY and NO_PROXY rules', () => {
+  const target = `https://raw.githubusercontent.com/${UPDATE_REPO}/main/core/manifest.json`;
+
+  const p1 = resolveProxyUrlForTarget(target, {
+    HTTPS_PROXY: 'http://127.0.0.1:7897',
+    NO_PROXY: 'localhost,127.0.0.1,.local'
+  });
+  assert.equal(p1?.hostname, '127.0.0.1');
+  assert.equal(p1?.port, '7897');
+
+  assert.equal(
+    resolveProxyUrlForTarget(target, {
+      HTTPS_PROXY: 'http://127.0.0.1:7897',
+      NO_PROXY: 'localhost,.githubusercontent.com'
+    }),
+    null
+  );
+  assert.equal(
+    resolveProxyUrlForTarget(target, {
+      HTTPS_PROXY: 'http://127.0.0.1:7897',
+      NO_PROXY: '*'
+    }),
+    null
+  );
+  // Unsupported socks5 scheme is skipped so fallback cleanly tries next HTTP proxy or direct
+  const p2 = resolveProxyUrlForTarget(target, {
+    ALL_PROXY: 'socks5://127.0.0.1:1080',
+    HTTP_PROXY: 'http://127.0.0.1:8080'
+  });
+  assert.equal(p2?.port, '8080');
+});
+
+test('fetchUrlBuffer falls back to bundled CA on TLS issuer errors and falls back from dead proxy to direct', async () => {
+  const url = `https://raw.githubusercontent.com/${UPDATE_REPO}/main/core/manifest.json`;
+
+  // 1. Direct fetch throws UNABLE_TO_GET_ISSUER_CERT_LOCALLY -> retries via nodeHttpsImpl with bundled CAs
+  const tlsCalls = [];
+  const tlsErr = new TypeError('fetch failed', {
+    cause: Object.assign(new Error('unable to get local issuer certificate'), {
+      code: 'UNABLE_TO_GET_ISSUER_CERT_LOCALLY'
+    })
+  });
+  const res1 = await fetchUrlBuffer(url, {
+    fetchImpl: async () => {
+      throw tlsErr;
+    },
+    allowNodeHttpsFallback: true,
+    env: {},
+    nodeHttpsImpl: async (u, opts) => {
+      tlsCalls.push({ u, proxyUrl: opts.proxyUrl, caCount: Array.isArray(opts.ca) ? opts.ca.length : 0 });
+      return { ok: true, status: 200, buffer: Buffer.from('{"ok":true}') };
+    }
+  });
+  assert.equal(res1.ok, true);
+  assert.equal(tlsCalls.length, 1);
+  assert.equal(tlsCalls[0].proxyUrl, null);
+  assert.ok(tlsCalls[0].caCount > 0, 'fallback must supply bundled root CAs');
+
+  // 2. Non-TLS error does NOT trigger bundled-CA retry
+  let nonTlsFallbackCalled = false;
+  await assert.rejects(
+    () =>
+      fetchUrlBuffer(url, {
+        fetchImpl: async () => {
+          throw new TypeError('fetch failed', {
+            cause: Object.assign(new Error('getaddrinfo ENOTFOUND raw.githubusercontent.com'), { code: 'ENOTFOUND' })
+          });
+        },
+        allowNodeHttpsFallback: true,
+        env: {},
+        nodeHttpsImpl: async () => {
+          nonTlsFallbackCalled = true;
+          return { ok: true, status: 200, buffer: Buffer.alloc(0) };
+        }
+      }),
+    /fetch failed/
+  );
+  assert.equal(nonTlsFallbackCalled, false);
+
+  // 3. Dead proxy falls back cleanly to direct fetchImpl
+  let proxyAttempted = false;
+  let directAttempted = false;
+  const res3 = await fetchUrlBuffer(url, {
+    fetchImpl: async (u) => {
+      directAttempted = true;
+      return makeMockResponse('direct-ok', { status: 200, url: u });
+    },
+    allowNodeHttpsFallback: true,
+    env: { HTTPS_PROXY: 'http://127.0.0.1:1' },
+    nodeHttpsImpl: async (_u, opts) => {
+      if (opts.proxyUrl) {
+        proxyAttempted = true;
+        throw Object.assign(new Error('connect ECONNREFUSED 127.0.0.1:1'), { code: 'ECONNREFUSED' });
+      }
+      throw new Error('unexpected direct nodeHttps call');
+    }
+  });
+  assert.equal(proxyAttempted, true);
+  assert.equal(directAttempted, true);
+  assert.equal(res3.buffer.toString('utf8'), 'direct-ok');
+});
+
+test('service helpers preserve valid NODE_EXTRA_CA_CERTS in LaunchAgent plist and systemd unit', () => {
+  const extraEnv = resolveDaemonExtraEnv(
+    { NODE_EXTRA_CA_CERTS: '~/.node-ca.pem' },
+    { homeDir: '/Users/alice', existsSyncImpl: (p) => p === '/Users/alice/.node-ca.pem' }
+  );
+  assert.deepEqual(extraEnv, { NODE_EXTRA_CA_CERTS: '/Users/alice/.node-ca.pem' });
+
+  const missingEnv = resolveDaemonExtraEnv(
+    { NODE_EXTRA_CA_CERTS: '/nonexistent/ca.pem' },
+    { existsSyncImpl: () => false }
+  );
+  assert.deepEqual(missingEnv, {});
+
+  const plist = buildMacLaunchAgentPlist({
+    nodeExecPath: '/opt/homebrew/bin/node',
+    wrapperDaemon: '/Users/alice/.gemini/antigravity/scripts/antigravity-enhancer-daemon.mjs',
+    pathEnv: '/opt/homebrew/bin:/usr/bin:/bin',
+    extraEnv
+  });
+  assert.ok(plist.includes('<key>NODE_EXTRA_CA_CERTS</key>'));
+  assert.ok(plist.includes('<string>/Users/alice/.node-ca.pem</string>'));
+
+  const unit = buildLinuxSystemdUnit({
+    nodeExecPath: '/usr/bin/node',
+    wrapperDaemon: '/home/alice/.gemini/antigravity/scripts/antigravity-enhancer-daemon.mjs',
+    extraEnv: { NODE_EXTRA_CA_CERTS: '/etc/ssl/corp-ca.pem' }
+  });
+  assert.ok(unit.includes('Environment="NODE_EXTRA_CA_CERTS=/etc/ssl/corp-ca.pem"'));
 });

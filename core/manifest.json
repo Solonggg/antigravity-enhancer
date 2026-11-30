@@ -9,8 +9,8 @@
       "bytes": 5740
     },
     "daemon/cdp-bridge.mjs": {
-      "sha256": "42b6e0e565bd24aed70daece09e462c56833f2097334c89123df14c58f989263",
-      "bytes": 54011
+      "sha256": "a84be545899427572d589f0dee6a258c56ae3c81dcae669b8b6cf9bc4845e4ad",
+      "bytes": 54329
     },
     "daemon/cdp-relaunch.mjs": {
       "sha256": "cf575f243b46bf3ea9f70b285ee2d591013193f616b166da1dbf40b44f76bd26",
@@ -45,8 +45,8 @@
       "bytes": 21959
     },
     "daemon/updater.mjs": {
-      "sha256": "7f882c841872171d1fbe1d0412554b3fbbffacaf3b5389c1cb32e3e56ce74c03",
-      "bytes": 23462
+      "sha256": "b33129c56f7057c54361abcf2d0df4d744156233ac5786c51803aebec72e5dd7",
+      "bytes": 35234
     },
     "i18n.json": {
       "sha256": "10ebd8c2a0f72060f3c1fcb80246d4f8cb9f66779dd130a461816dbc2d084b45",
@@ -69,8 +69,8 @@
       "bytes": 5739
     },
     "installer/service.mjs": {
-      "sha256": "2ab8737297a52013dceb840e94c12a52157815129def780be606eb80e8ffe1a4",
-      "bytes": 18461
+      "sha256": "0b5d7daa216fdc2663ba47911ee4c04efb89338f1b284c19711190080a24910f",
+      "bytes": 20596
     },
     "runtime/00-head.js": {
       "sha256": "650b7c347745b8b9dd4c499c2841abe1856f07d7a3260d40ed9e174de06f5c53",

@@ -11,6 +11,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import crypto from 'node:crypto';
+import http from 'node:http';
+import https from 'node:https';
+import tls from 'node:tls';
 import { spawn } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { ROOT_DIR, readLocalBaseVersion } from './paths.mjs';
@@ -263,11 +266,378 @@ export function diffManifestUpdates(
   };
 }
 
-async function fetchUrlBuffer(urlStr, { fetchImpl = globalThis.fetch, timeoutMs = 15000, headers = {} } = {}) {
+const TLS_CA_ERROR_CODES = new Set([
+  'UNABLE_TO_GET_ISSUER_CERT_LOCALLY',
+  'UNABLE_TO_GET_ISSUER_CERT',
+  'UNABLE_TO_VERIFY_LEAF_SIGNATURE',
+  'CERT_UNTRUSTED',
+  'SELF_SIGNED_CERT_IN_CHAIN'
+]);
+
+const REDIRECT_STATUS_CODES = new Set([301, 302, 303, 307, 308]);
+let cachedExtraCa = { filePath: '', mtimeMs: -1, pem: '' };
+
+function extractErrorCauseChain(err) {
+  const chain = [];
+  const seen = new Set();
+  let cur = err;
+  while (cur && typeof cur === 'object' && !seen.has(cur) && chain.length < 6) {
+    seen.add(cur);
+    chain.push(cur);
+    if (cur.cause && typeof cur.cause === 'object') {
+      cur = cur.cause;
+    } else if (Array.isArray(cur.errors) && cur.errors.length > 0 && typeof cur.errors[0] === 'object') {
+      cur = cur.errors[0];
+    } else {
+      break;
+    }
+  }
+  return chain;
+}
+
+export function isTlsCaError(err) {
+  for (const item of extractErrorCauseChain(err)) {
+    const code = typeof item?.code === 'string' ? item.code : '';
+    if (code && TLS_CA_ERROR_CODES.has(code)) return true;
+    const msg = typeof item?.message === 'string' ? item.message : '';
+    if (/unable to get local issuer certificate|unable to verify the first certificate/i.test(msg)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+export function formatFetchError(err, fallback = 'Update check failed') {
+  if (!err) return fallback;
+  const topMsg = typeof err?.message === 'string' ? err.message.trim() : '';
+  const chain = extractErrorCauseChain(err);
+  let causeCode = '';
+  let causeMsg = '';
+  for (let i = 1; i < chain.length; i += 1) {
+    const item = chain[i];
+    const code = typeof item?.code === 'string' ? item.code.trim() : '';
+    const msg = typeof item?.message === 'string' ? item.message.trim() : '';
+    if (code) causeCode = code;
+    if (msg && !/^fetch failed$/i.test(msg)) causeMsg = msg;
+  }
+
+  if (/^fetch failed$/i.test(topMsg)) {
+    if (causeCode && causeMsg) {
+      return causeMsg.includes(causeCode)
+        ? `fetch failed (${causeMsg})`
+        : `fetch failed (${causeCode}: ${causeMsg})`;
+    }
+    if (causeMsg) return `fetch failed (${causeMsg})`;
+    if (causeCode) return `fetch failed (${causeCode})`;
+    return 'fetch failed';
+  }
+
+  if (topMsg) {
+    const topCode = typeof err?.code === 'string' ? err.code.trim() : '';
+    if (causeCode && causeMsg && !topMsg.includes(causeCode)) {
+      return `${topMsg} (${causeCode}: ${causeMsg})`;
+    }
+    if (topCode && !topMsg.includes(topCode)) {
+      return `${topMsg} (${topCode})`;
+    }
+    return topMsg;
+  }
+  return String(err || fallback);
+}
+
+function getUpdaterCaCerts(extraCaPath = process.env.NODE_EXTRA_CA_CERTS) {
+  const certs = Array.isArray(tls.rootCertificates) ? [...tls.rootCertificates] : [];
+  const p = typeof extraCaPath === 'string' ? extraCaPath.trim() : '';
+  if (p) {
+    try {
+      const st = fs.statSync(p);
+      if (st.isFile()) {
+        if (cachedExtraCa.filePath !== p || cachedExtraCa.mtimeMs !== st.mtimeMs) {
+          cachedExtraCa = {
+            filePath: p,
+            mtimeMs: st.mtimeMs,
+            pem: fs.readFileSync(p, 'utf8')
+          };
+        }
+        if (cachedExtraCa.pem) certs.push(cachedExtraCa.pem);
+      }
+    } catch {}
+  }
+  return certs.length > 0 ? certs : undefined;
+}
+
+function isHostBypassedByNoProxy(hostname, noProxyRaw) {
+  const host = String(hostname || '').trim().toLowerCase();
+  const raw = String(noProxyRaw || '').trim();
+  if (!host || !raw) return false;
+  for (const token of raw.split(/[,\s]+/)) {
+    const entry = token.trim().toLowerCase();
+    if (!entry) continue;
+    if (entry === '*') return true;
+    if (entry.includes('/')) continue; // CIDR notation; GitHub update hosts are domain names
+    const withoutPort = entry.replace(/:\d+$/, '');
+    if (!withoutPort) continue;
+    if (host === withoutPort) return true;
+    if (withoutPort.startsWith('.')) {
+      if (host.endsWith(withoutPort)) return true;
+    } else if (host.endsWith(`.${withoutPort}`)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+export function resolveProxyUrlForTarget(targetUrlStr, env = process.env) {
+  let targetUrl;
+  try {
+    targetUrl = new URL(String(targetUrlStr || ''));
+  } catch {
+    return null;
+  }
+  const noProxy = env?.NO_PROXY || env?.no_proxy || '';
+  if (isHostBypassedByNoProxy(targetUrl.hostname, noProxy)) {
+    return null;
+  }
+  const candidates = [
+    env?.HTTPS_PROXY,
+    env?.https_proxy,
+    env?.ALL_PROXY,
+    env?.all_proxy,
+    env?.HTTP_PROXY,
+    env?.http_proxy
+  ];
+  for (const raw of candidates) {
+    const val = typeof raw === 'string' ? raw.trim() : '';
+    if (!val) continue;
+    try {
+      const parsed = new URL(val);
+      if ((parsed.protocol === 'http:' || parsed.protocol === 'https:') && parsed.hostname) {
+        return parsed;
+      }
+    } catch {}
+  }
+  return null;
+}
+
+function openHttpConnectTunnel(proxyUrl, targetHost, targetPort, { timeoutMs, ca }) {
+  return new Promise((resolve, reject) => {
+    const isHttpsProxy = proxyUrl.protocol === 'https:';
+    const transport = isHttpsProxy ? https : http;
+    const authority = `${targetHost}:${targetPort}`;
+    const headers = { Host: authority };
+    if (proxyUrl.username || proxyUrl.password) {
+      const user = decodeURIComponent(proxyUrl.username || '');
+      const pass = decodeURIComponent(proxyUrl.password || '');
+      headers['Proxy-Authorization'] = `Basic ${Buffer.from(`${user}:${pass}`).toString('base64')}`;
+    }
+
+    let settled = false;
+    const finish = (err, val) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      if (err) reject(err);
+      else resolve(val);
+    };
+
+    const req = transport.request({
+      host: proxyUrl.hostname,
+      port: Number(proxyUrl.port) || (isHttpsProxy ? 443 : 80),
+      method: 'CONNECT',
+      path: authority,
+      headers,
+      agent: false,
+      ...(isHttpsProxy ? { servername: proxyUrl.hostname, ca, rejectUnauthorized: true } : {})
+    });
+
+    const timer = setTimeout(() => {
+      req.destroy(new Error(`Request timed out after ${timeoutMs}ms`));
+    }, Math.max(500, timeoutMs));
+
+    req.once('connect', (proxyRes, socket, head) => {
+      if (proxyRes.statusCode !== 200) {
+        socket.destroy();
+        finish(new Error(`Proxy CONNECT failed (HTTP ${proxyRes.statusCode || 0})`));
+        return;
+      }
+      finish(null, { socket, head });
+    });
+
+    req.once('error', (err) => finish(err));
+    req.end();
+  });
+}
+
+async function fetchUrlViaNodeHttps(
+  urlStr,
+  { timeoutMs = 15000, headers = {}, ca = getUpdaterCaCerts(), proxyUrl = null, maxRedirects = 5 } = {}
+) {
+  const totalTimeoutMs = Math.max(1000, Number(timeoutMs) || 15000);
+  const deadline = Date.now() + totalTimeoutMs;
+  let currentUrlStr = urlStr;
+
+  for (let hop = 0; hop <= maxRedirects; hop += 1) {
+    const targetUrl = assertAllowedUpdateUrl(currentUrlStr);
+    const remainingMs = deadline - Date.now();
+    if (remainingMs <= 0) {
+      throw new Error(`Request timed out after ${totalTimeoutMs}ms`);
+    }
+
+    const reqHeaders = {
+      'User-Agent': 'antigravity-enhancer-updater',
+      'Cache-Control': 'no-cache',
+      Connection: 'close',
+      ...headers
+    };
+
+    let tunnel = null;
+    if (proxyUrl) {
+      const targetPort = Number(targetUrl.port) || 443;
+      tunnel = await openHttpConnectTunnel(proxyUrl, targetUrl.hostname, targetPort, {
+        timeoutMs: Math.max(500, deadline - Date.now()),
+        ca
+      });
+    }
+
+    const hopResult = await new Promise((resolve, reject) => {
+      const leftMs = deadline - Date.now();
+      if (leftMs <= 0) {
+        if (tunnel?.socket) tunnel.socket.destroy();
+        reject(new Error(`Request timed out after ${totalTimeoutMs}ms`));
+        return;
+      }
+
+      let settled = false;
+      let tlsSocket = null;
+      let activeReq = null;
+      const cleanupSockets = () => {
+        if (tlsSocket && !tlsSocket.destroyed) tlsSocket.destroy();
+        if (tunnel?.socket && !tunnel.socket.destroyed) tunnel.socket.destroy();
+        if (activeReq?.socket && !activeReq.socket.destroyed) activeReq.socket.destroy();
+      };
+      const finish = (err, val) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        cleanupSockets();
+        if (err) {
+          reject(err);
+        } else {
+          resolve(val);
+        }
+      };
+
+      const reqOpts = {
+        protocol: targetUrl.protocol,
+        hostname: targetUrl.hostname,
+        port: Number(targetUrl.port) || 443,
+        path: `${targetUrl.pathname}${targetUrl.search}`,
+        method: 'GET',
+        headers: reqHeaders,
+        agent: false,
+        ca,
+        rejectUnauthorized: true,
+        servername: targetUrl.hostname
+      };
+
+      if (tunnel) {
+        reqOpts.createConnection = () => {
+          if (tunnel.head && tunnel.head.length > 0) {
+            tunnel.socket.unshift(tunnel.head);
+          }
+          tlsSocket = tls.connect({
+            socket: tunnel.socket,
+            servername: targetUrl.hostname,
+            ca,
+            rejectUnauthorized: true
+          });
+          return tlsSocket;
+        };
+      }
+
+      const req = https.request(reqOpts, (res) => {
+        const status = Number(res.statusCode || 0);
+        const location = typeof res.headers?.location === 'string' ? res.headers.location.trim() : '';
+        if (REDIRECT_STATUS_CODES.has(status) && location) {
+          res.resume();
+          finish(null, { redirect: location });
+          return;
+        }
+        const chunks = [];
+        res.on('data', (chunk) => chunks.push(chunk));
+        res.once('error', (err) => finish(err));
+        res.once('aborted', () => finish(new Error('Response aborted before completion')));
+        res.once('end', () => {
+          const buffer = Buffer.concat(chunks);
+          finish(null, { ok: status >= 200 && status < 300, status, buffer });
+        });
+      });
+      activeReq = req;
+
+      const timer = setTimeout(() => {
+        req.destroy(new Error(`Request timed out after ${totalTimeoutMs}ms`));
+      }, Math.max(500, leftMs));
+
+      req.once('error', (err) => finish(err));
+      req.end();
+    });
+
+    if (hopResult.redirect) {
+      if (hop >= maxRedirects) {
+        throw new Error(`Too many redirects (>${maxRedirects})`);
+      }
+      currentUrlStr = new URL(hopResult.redirect, targetUrl.toString()).toString();
+      assertAllowedUpdateUrl(currentUrlStr);
+      continue;
+    }
+
+    return hopResult;
+  }
+
+  throw new Error(`Too many redirects (>${maxRedirects})`);
+}
+
+export async function fetchUrlBuffer(
+  urlStr,
+  {
+    fetchImpl = globalThis.fetch,
+    timeoutMs = 15000,
+    headers = {},
+    allowNodeHttpsFallback = fetchImpl === globalThis.fetch,
+    env = process.env,
+    nodeHttpsImpl = fetchUrlViaNodeHttps
+  } = {}
+) {
   assertAllowedUpdateUrl(urlStr);
+
+  if (allowNodeHttpsFallback && typeof nodeHttpsImpl === 'function') {
+    const proxyUrl = resolveProxyUrlForTarget(urlStr, env);
+    if (proxyUrl) {
+      try {
+        return await nodeHttpsImpl(urlStr, {
+          timeoutMs: Math.min(timeoutMs, 8000),
+          headers,
+          ca: getUpdaterCaCerts(env?.NODE_EXTRA_CA_CERTS),
+          proxyUrl
+        });
+      } catch {
+        // Proxy may be unreachable or stale; fall back to direct request below.
+      }
+    }
+  }
+
   if (typeof fetchImpl !== 'function') {
+    if (allowNodeHttpsFallback && typeof nodeHttpsImpl === 'function') {
+      return await nodeHttpsImpl(urlStr, {
+        timeoutMs,
+        headers,
+        ca: getUpdaterCaCerts(env?.NODE_EXTRA_CA_CERTS),
+        proxyUrl: null
+      });
+    }
     throw new Error('fetch API is unavailable in this Node runtime');
   }
+
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), Math.max(1000, timeoutMs));
   try {
@@ -290,6 +660,14 @@ async function fetchUrlBuffer(urlStr, { fetchImpl = globalThis.fetch, timeoutMs 
   } catch (err) {
     if (err?.name === 'AbortError') {
       throw new Error(`Request timed out after ${timeoutMs}ms`);
+    }
+    if (allowNodeHttpsFallback && typeof nodeHttpsImpl === 'function' && isTlsCaError(err)) {
+      return await nodeHttpsImpl(urlStr, {
+        timeoutMs,
+        headers,
+        ca: getUpdaterCaCerts(env?.NODE_EXTRA_CA_CERTS),
+        proxyUrl: null
+      });
     }
     throw err;
   } finally {
@@ -416,7 +794,7 @@ export async function checkForUpdates({
       branch: UPDATE_BRANCH,
       repoUrl: UPDATE_REPO_URL,
       localVersion: localInfo.version,
-      error: err?.message || String(err || 'Update check failed')
+      error: formatFetchError(err, 'Update check failed')
     };
   }
 }
@@ -553,7 +931,7 @@ export async function applyHotUpdate({
         res = await fetchUrlBuffer(fileUrl, { fetchImpl, timeoutMs });
       } catch (err) {
         if (REQUIRED_ROOT_FILES.has(rootFile)) {
-          throw new Error(`Failed to download ${rootFile}: ${err?.message || err}`);
+          throw new Error(`Failed to download ${rootFile}: ${formatFetchError(err, 'Download failed')}`);
         }
         continue;
       }
@@ -681,7 +1059,7 @@ export async function applyHotUpdate({
     return {
       ok: false,
       updated: false,
-      error: err?.message || String(err || 'Hot update failed')
+      error: formatFetchError(err, 'Hot update failed')
     };
   } finally {
     updateInFlight = false;

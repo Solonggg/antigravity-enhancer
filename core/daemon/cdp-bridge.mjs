@@ -1021,7 +1021,8 @@ export function createCdpManager({
                         ? updaterMod.stripInternalUpdatePayload(raw)
                         : raw;
                   } catch (err) {
-                    out = { ok: false, error: err?.message || String(err || 'Update check failed') };
+                    const fmt = typeof updaterMod.formatFetchError === 'function' ? updaterMod.formatFetchError : null;
+                    out = { ok: false, error: fmt ? fmt(err, 'Update check failed') : err?.message || String(err || 'Update check failed') };
                   }
                 }
                 if (ws.readyState === WebSocket.OPEN) {
@@ -1057,7 +1058,8 @@ export function createCdpManager({
                       force
                     });
                   } catch (err) {
-                    out = { ok: false, updated: false, error: err?.message || String(err || 'Hot update failed') };
+                    const fmt = typeof updaterMod.formatFetchError === 'function' ? updaterMod.formatFetchError : null;
+                    out = { ok: false, updated: false, error: fmt ? fmt(err, 'Hot update failed') : err?.message || String(err || 'Hot update failed') };
                   }
                 }
                 const willRestart = Boolean(out && out.ok && out.updated && typeof onScheduleRestart === 'function');
