@@ -1,6 +1,6 @@
 {
   "name": "antigravity-enhancer",
-  "version": "0.2.1",
+  "version": "0.2.3",
   "minNodeVersion": "22.13.0",
   "fullMetricsNodeVersion": "22.13.0",
   "files": {
@@ -9,8 +9,8 @@
       "bytes": 5740
     },
     "daemon/cdp-bridge.mjs": {
-      "sha256": "a84be545899427572d589f0dee6a258c56ae3c81dcae669b8b6cf9bc4845e4ad",
-      "bytes": 54329
+      "sha256": "0e369a8c980f1fc623be9bf0003de992e36ff762023c87f526abe3fdd2ab45b2",
+      "bytes": 54905
     },
     "daemon/cdp-relaunch.mjs": {
       "sha256": "cf575f243b46bf3ea9f70b285ee2d591013193f616b166da1dbf40b44f76bd26",
@@ -25,8 +25,12 @@
       "bytes": 36151
     },
     "daemon/paths.mjs": {
-      "sha256": "3aea8d9681fdc090fc5facaf25d2e035bcd17a5974ba53183ac1a98dbec811a1",
-      "bytes": 20897
+      "sha256": "9a436faba37194bc7a6fbcd3833b3fc2ffc4b9175213c557c5e42444ae7a271a",
+      "bytes": 23374
+    },
+    "daemon/pinned-plugins.mjs": {
+      "sha256": "5116c0061bc4df81fc7e1951aea5397ee856ea95932db2c79ea237bfe3777f36",
+      "bytes": 11362
     },
     "daemon/prompt-suggest.mjs": {
       "sha256": "aaeea5f25e599256f6f16fe1b83a17dbcb689ddf240714997921c8a3e2394fd5",
@@ -53,19 +57,19 @@
       "bytes": 463825
     },
     "installer/cdp-launch.mjs": {
-      "sha256": "72044c258a372db1f5d0c7b966b542fd71e51d9fba3b554395eb6c2ea1efaa99",
+      "sha256": "2a61b540d0b866bafac0f1268b1883f40825d8fdce5a2d137383ecebfd04acc5",
       "bytes": 29806
     },
     "installer/env.mjs": {
-      "sha256": "6c5e545bd032fdb0ca4dfd7a8908a5a761574a5230ca2b93fe5e2f73950a3ff3",
-      "bytes": 12452
+      "sha256": "f14628c07f93f94e2313697f9f21629a0c2b5e1a8a4d5d55b3d5eb78b775f478",
+      "bytes": 12543
     },
     "installer/features.mjs": {
-      "sha256": "afbdeff1dcd48acdae6f5751dcf3f298e639d13742ceb725787ab8adb4bd7b9a",
-      "bytes": 6059
+      "sha256": "10be399eda4b7e5af93ece06da7af43cf76c703b1092d963f5a5ea82fbcdf4d4",
+      "bytes": 6681
     },
     "installer/manifest.mjs": {
-      "sha256": "097b12991c7e4eafa327658096e253d37c69a3484af9ec9b60e35d8fd330f739",
+      "sha256": "3881b6a74858f42767d766a987a959566df0af0f2c41e442782a6591b812b44d",
       "bytes": 5739
     },
     "installer/service.mjs": {
@@ -73,8 +77,8 @@
       "bytes": 20596
     },
     "runtime/00-head.js": {
-      "sha256": "650b7c347745b8b9dd4c499c2841abe1856f07d7a3260d40ed9e174de06f5c53",
-      "bytes": 10797
+      "sha256": "e597106302c3d281e9a14c1d75244cb5d63edd2685f369a195eccf5e979db449",
+      "bytes": 11097
     },
     "runtime/10-guards.js": {
       "sha256": "f4aedd3e4c615f638fe213c3c9304e51467dd6eceb4ae57b7085db47f6155087",
@@ -100,17 +104,21 @@
       "sha256": "c2b4ba731866ee9384cc0d28f94ed6893461451c564cdf633e454e58a7dbba1c",
       "bytes": 31324
     },
+    "runtime/68-pinned-plugins.js": {
+      "sha256": "5d7e09d1a61c3010152fe291d093f0e0300fd7361774a85d43646b73c6b18c90",
+      "bytes": 51170
+    },
     "runtime/70-prompt-suggestions.js": {
       "sha256": "ec3967100ca7f28c1e59073e8294f80bc432dc45414469946197a6a3e344e545",
       "bytes": 13183
     },
     "runtime/75-settings-ui.js": {
-      "sha256": "e0b5630d9ec828f8adee5173ce50149a4f9fd9cb1c5e9c0e438d3a4cda4bb520",
-      "bytes": 82161
+      "sha256": "aef4d4d559e25c5e4c8aa76f22df678edfa8b30f97b494a2e7e5c884eeb173b6",
+      "bytes": 91694
     },
     "runtime/90-tail.js": {
-      "sha256": "c825f807429146d9cc7cbb5033135d9f4cb0208b69a4a3e290b2ba2f23f122e8",
-      "bytes": 2437
+      "sha256": "0ffdb3d420ed31b0a868e24fb27abb425198e22c26e7497b559f00dcb54f20d4",
+      "bytes": 2690
     },
     "shared.mjs": {
       "sha256": "646ad40bccf2ea5395ca3464551a12bf3d3172ac1adc11d5ab39080a04362506",
@@ -128,9 +136,13 @@
       "sha256": "30c7c2224387aeee8e09bef84ab285e402c39a73b2a6930d786da2021520992a",
       "bytes": 2654
     },
+    "styles/43-pinned-plugins.css": {
+      "sha256": "14721c639d5df80bc917610c10b104cd08a4c234d50a06798c77062141c466c4",
+      "bytes": 10003
+    },
     "styles/45-settings-ui.css": {
-      "sha256": "a9316a70a0089b3a105bbe1e8ddc1b9fd31ad9d4a0ea400bf40fecdffcd5f308",
-      "bytes": 25180
+      "sha256": "c882a5b5a972b77d00caf20609b98aaa19d4e44d0631d5e26de3a10ecd836929",
+      "bytes": 25265
     }
   }
 }

@@ -257,6 +257,7 @@ async function runInstall() {
     'sessionStatus',
     'usageStats',
     'openIn',
+    'pinnedPlugins',
     'promptSuggestions',
     'deadlockHealer',
     'zoomShortcuts',
@@ -299,6 +300,14 @@ async function runInstall() {
     currentCfg.modules.openIn = true;
   }
   if (
+    !fs.existsSync(path.join(targetCore, 'runtime', '68-pinned-plugins.js')) ||
+    !fs.existsSync(path.join(targetCore, 'daemon', 'pinned-plugins.mjs'))
+  ) {
+    currentCfg.modules.pinnedPlugins = false;
+  } else if (typeof currentCfg.modules.pinnedPlugins !== 'boolean') {
+    currentCfg.modules.pinnedPlugins = true;
+  }
+  if (
     !fs.existsSync(path.join(targetCore, 'runtime', '70-prompt-suggestions.js')) ||
     !fs.existsSync(path.join(targetCore, 'daemon', 'prompt-suggest.mjs'))
   ) {
@@ -314,6 +323,23 @@ async function runInstall() {
       ideaPath: '',
       copyPath: true
     };
+  }
+  if (
+    !currentCfg.pinnedPlugins ||
+    typeof currentCfg.pinnedPlugins !== 'object' ||
+    Array.isArray(currentCfg.pinnedPlugins)
+  ) {
+    currentCfg.pinnedPlugins = {
+      displayMode: 'icon-label',
+      items: []
+    };
+  } else {
+    if (currentCfg.pinnedPlugins.displayMode !== 'icon' && currentCfg.pinnedPlugins.displayMode !== 'icon-label') {
+      currentCfg.pinnedPlugins.displayMode = 'icon-label';
+    }
+    if (!Array.isArray(currentCfg.pinnedPlugins.items)) {
+      currentCfg.pinnedPlugins.items = [];
+    }
   }
 
   fs.writeFileSync(userConfigPath, JSON.stringify(currentCfg, null, 2) + '\n', 'utf8');
@@ -595,7 +621,7 @@ switch (subcommand) {
   }
   default:
     console.log(`antigravity-enhancer CLI Usage:
-  node install.mjs install        [--channel auto|stable|insiders] [--only i18n,metrics,openIn,fixes,suggest] [--without <list>] [--minimal] [--with-launcher] [--sync-user]
+  node install.mjs install        [--channel auto|stable|insiders] [--only i18n,metrics,openIn,pinnedPlugins,fixes,suggest] [--without <list>] [--minimal] [--with-launcher] [--sync-user]
   node install.mjs check-update   [--target-dir <dir>]
   node install.mjs update         [--force] [--target-dir <dir>]
   node install.mjs relaunch       [--channel auto|stable|insiders] [--force]
@@ -603,7 +629,7 @@ switch (subcommand) {
   node install.mjs verify         [--safe-mode] [--channel auto|stable|insiders]
   node install.mjs rollback
   node install.mjs uninstall
-  node install.mjs sparse-paths   [--only i18n,metrics,openIn,fixes,suggest] [--without <list>] [--json]
+  node install.mjs sparse-paths   [--only i18n,metrics,openIn,pinnedPlugins,fixes,suggest] [--without <list>] [--json]
   node install.mjs build-manifest
   node install.mjs pack`);
     break;

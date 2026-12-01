@@ -12,7 +12,7 @@
   if (window.top !== window && !IS_SWARM_PLUGIN_FRAME) return;
   if (!boot || typeof boot !== 'object') return;
 
-  const PATCH_VERSION = boot.version || '0.2.1';
+  const PATCH_VERSION = boot.version || '0.2.3';
   const ENABLED = boot.enabled !== false;
   const CSS_TEXT = boot.cssText || '';
   const CUSTOM_CSS_TEXT = boot.customCss || '';
@@ -21,6 +21,7 @@
       i18n: true,
       metrics: true,
       openIn: true,
+      pinnedPlugins: true,
       promptSuggestions: false,
       deadlockHealer: true,
       zoomShortcuts: true,
@@ -39,7 +40,7 @@
   MODULES.metrics = Boolean(MODULES.sessionStatus || MODULES.usageStats);
 
   const DEFAULT_EXCLUDE_I18N =
-    'code, pre, kbd, samp, textarea, input, style, script, noscript, [contenteditable="true"], [data-markdown-root], [data-testid="user-message-content"], .agy-user-bubble, .monaco-editor, .monaco-diff-editor, .xterm, [class*="onyx-key"], .prose, .markdown, [class*="chat-message"], [class*="group/file-title"], [data-testid="conversation-row-sidebar"] a[href^="/c/"], [data-testid="conversation-row-sidebar"] span.truncate, [data-testid="conversation-row-history"] a[href^="/c/"], [data-testid="conversation-row-history"] span.truncate, [data-testid="conversation-navigator-turn"], #ag-live-metrics-pill, .ag-live-metrics-pill, #ag-live-metrics-tooltip, #ag-turn-metrics-tooltip, .ag-turn-metrics, .ag-prompt-ghost-overlay, .ag-prompt-ghost-text, .ag-prompt-ghost-kbd, #ag-open-in-menu, #ag-settings-nav-wrap, #ag-settings-pane, #ag-settings-model-menu, #ag-settings-effort-menu';
+    'code, pre, kbd, samp, textarea, input, style, script, noscript, [contenteditable="true"], [data-markdown-root], [data-testid="user-message-content"], .agy-user-bubble, .monaco-editor, .monaco-diff-editor, .xterm, [class*="onyx-key"], .prose, .markdown, [class*="chat-message"], [class*="group/file-title"], [data-testid="conversation-row-sidebar"] a[href^="/c/"], [data-testid="conversation-row-sidebar"] span.truncate, [data-testid="conversation-row-history"] a[href^="/c/"], [data-testid="conversation-row-history"] span.truncate, [data-testid="conversation-navigator-turn"], #ag-live-metrics-pill, .ag-live-metrics-pill, #ag-live-metrics-tooltip, #ag-turn-metrics-tooltip, .ag-turn-metrics, .ag-prompt-ghost-overlay, .ag-prompt-ghost-text, .ag-prompt-ghost-kbd, #ag-open-in-menu, .ag-pinned-plugins-bar, .ag-pin-submenu-btn, #ag-pinned-plugins-tooltip, #ag-pinned-plugins-ctx, #ag-pinned-plugins-overflow, #ag-settings-nav-wrap, #ag-settings-pane, #ag-settings-model-menu, #ag-settings-effort-menu';
 
   const SELECTORS = Object.assign(
     {
@@ -158,6 +159,9 @@
       'ag-live-metrics-tooltip',
       'ag-turn-metrics-tooltip',
       'ag-open-in-menu',
+      'ag-pinned-plugins-tooltip',
+      'ag-pinned-plugins-ctx',
+      'ag-pinned-plugins-overflow',
       'ag-settings-nav-divider',
       'ag-settings-nav-wrap',
       'ag-settings-pane',
@@ -167,7 +171,7 @@
       const el = document.getElementById(id);
       if (el) el.remove();
     }
-    document.querySelectorAll('.ag-turn-metrics, .ag-live-metrics-pill, .ag-prompt-ghost-overlay').forEach((el) => el.remove());
+    document.querySelectorAll('.ag-turn-metrics, .ag-live-metrics-pill, .ag-prompt-ghost-overlay, .ag-pinned-plugins-bar, .ag-pin-submenu-btn').forEach((el) => el.remove());
     document.querySelectorAll('[data-ag-has-suggestion]').forEach((el) => el.removeAttribute('data-ag-has-suggestion'));
     document.querySelectorAll('[data-ag-enhancer-settings-open]').forEach((el) => el.removeAttribute('data-ag-enhancer-settings-open'));
     document.querySelectorAll('[data-ag-settings-right-pane]').forEach((el) => el.removeAttribute('data-ag-settings-right-pane'));

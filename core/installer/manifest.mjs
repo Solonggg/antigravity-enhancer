@@ -33,11 +33,11 @@ function readPackageMeta(baseDir) {
       const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
       return {
         name: pkg.name || 'antigravity-enhancer',
-        version: pkg.version || '0.2.1'
+        version: pkg.version || '0.2.3'
       };
     }
   } catch {}
-  return { name: 'antigravity-enhancer', version: '0.2.1' };
+  return { name: 'antigravity-enhancer', version: '0.2.3' };
 }
 
 export function buildManifest(baseDir) {

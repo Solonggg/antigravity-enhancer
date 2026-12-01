@@ -78,6 +78,8 @@ test('Assembled runtime JS and CSS parts pass syntax validation without theme ov
   assert.equal(runtimeFiles.includes('20-theme-sync.js'), false, '20-theme-sync.js must not exist');
   assert.equal(styleFiles.includes('42-open-in.css'), true, '42-open-in.css must exist');
   assert.equal(runtimeFiles.includes('65-open-in.js'), true, '65-open-in.js must exist');
+  assert.equal(styleFiles.includes('43-pinned-plugins.css'), true, '43-pinned-plugins.css must exist');
+  assert.equal(runtimeFiles.includes('68-pinned-plugins.js'), true, '68-pinned-plugins.js must exist');
 
   const css = styleFiles.map((f) => fs.readFileSync(path.join(stylesDir, f), 'utf8')).join('\n');
   const js = runtimeFiles.map((f) => fs.readFileSync(path.join(runtimeDir, f), 'utf8')).join('\n');

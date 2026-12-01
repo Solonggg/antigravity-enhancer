@@ -24,6 +24,7 @@ test('parseFeatureSelection resolves --only and --without flags cleanly', () => 
     i18n: true,
     metrics: true,
     openIn: true,
+    pinnedPlugins: true,
     fixes: true,
     suggest: false
   });
@@ -34,6 +35,7 @@ test('parseFeatureSelection resolves --only and --without flags cleanly', () => 
     i18n: true,
     metrics: false,
     openIn: true,
+    pinnedPlugins: false,
     fixes: false,
     suggest: false
   });
@@ -43,6 +45,7 @@ test('parseFeatureSelection resolves --only and --without flags cleanly', () => 
     sessionStatus: false,
     usageStats: false,
     openIn: true,
+    pinnedPlugins: false,
     deadlockHealer: false,
     zoomShortcuts: false,
     promptSuggestions: false
@@ -58,6 +61,7 @@ test('parseFeatureSelection resolves --only and --without flags cleanly', () => 
     i18n: true,
     metrics: false,
     openIn: true,
+    pinnedPlugins: true,
     fixes: false,
     suggest: false
   });
@@ -97,7 +101,12 @@ test('Assembled partial runtime bundles execute without ReferenceError when opti
     {
       name: 'openin-only',
       parts: ['00-head.js', '65-open-in.js', '90-tail.js'],
-      modules: { i18n: false, metrics: false, openIn: true, promptSuggestions: false, deadlockHealer: false, zoomShortcuts: false }
+      modules: { i18n: false, metrics: false, openIn: true, pinnedPlugins: false, promptSuggestions: false, deadlockHealer: false, zoomShortcuts: false }
+    },
+    {
+      name: 'pinned-plugins-only',
+      parts: ['00-head.js', '68-pinned-plugins.js', '90-tail.js'],
+      modules: { i18n: false, metrics: false, openIn: false, pinnedPlugins: true, promptSuggestions: false, deadlockHealer: false, zoomShortcuts: false }
     },
     {
       name: 'metrics-only',

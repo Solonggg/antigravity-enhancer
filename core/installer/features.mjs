@@ -82,6 +82,22 @@ export const FEATURE_GROUPS = Object.freeze({
     ],
     aliases: ['openin', 'open-in', 'open', 'contextmenu', 'rightclick', 'idea', 'finder']
   },
+  pinnedPlugins: {
+    id: 'pinnedPlugins',
+    label: '顶部栏固定 UI 插件（快捷切换侧边面板、子菜单图钉固定与右键排序）',
+    configKeys: ['pinnedPlugins'],
+    sparsePaths: [
+      '/core/styles/43-pinned-plugins.css',
+      '/core/runtime/68-pinned-plugins.js',
+      '/core/daemon/pinned-plugins.mjs'
+    ],
+    coreRelPaths: [
+      'styles/43-pinned-plugins.css',
+      'runtime/68-pinned-plugins.js',
+      'daemon/pinned-plugins.mjs'
+    ],
+    aliases: ['pinnedplugins', 'pinned-plugins', 'pin', 'pinned', 'topbar', 'plugins']
+  },
   fixes: {
     id: 'fixes',
     label: '设置死锁修复与 Cmd/Ctrl + -/=/0 界面缩放快捷键',
@@ -126,7 +142,7 @@ function parseFeatureTokenList(raw) {
     .map((s) => s.trim().toLowerCase())
     .filter(Boolean);
   if (tokens.length === 0) {
-    throw new Error('Empty feature list. Expected one or more of: i18n, metrics, openIn, fixes, suggest, all');
+    throw new Error('Empty feature list. Expected one or more of: i18n, metrics, openIn, pinnedPlugins, fixes, suggest, all');
   }
   const ids = [];
   for (const tok of tokens) {
@@ -135,7 +151,7 @@ function parseFeatureTokenList(raw) {
     }
     const resolved = ALIAS_TO_FEATURE.get(tok);
     if (!resolved) {
-      throw new Error(`Unknown feature "${tok}". Valid options: i18n, metrics, openIn, fixes, suggest, all`);
+      throw new Error(`Unknown feature "${tok}". Valid options: i18n, metrics, openIn, pinnedPlugins, fixes, suggest, all`);
     }
     if (!ids.includes(resolved)) ids.push(resolved);
   }
@@ -178,7 +194,7 @@ export function parseFeatureSelection({ onlyArg = null, withoutArg = null } = {}
 }
 
 export function getSparseCheckoutPaths(
-  selected = { i18n: true, metrics: true, openIn: true, fixes: true, suggest: false }
+  selected = { i18n: true, metrics: true, openIn: true, pinnedPlugins: true, fixes: true, suggest: false }
 ) {
   const out = [...BASE_SPARSE_PATHS];
   for (const [id, meta] of Object.entries(FEATURE_GROUPS)) {

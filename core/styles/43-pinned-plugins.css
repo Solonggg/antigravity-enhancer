@@ -1,0 +1,367 @@
+/* ============================================================================
+ * core/styles/43-pinned-plugins.css — Top-Bar Pinned UI Plugins (Scheme B:
+ * Flat Icon + Label default, auto-degrades to Icon-Only & +N Overflow;
+ * Native Submenu Pin Buttons & Right-Click Menu; Inherits Native Theme Tokens)
+ * ============================================================================ */
+
+.ag-pinned-plugins-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+  margin-right: 2px;
+  -webkit-app-region: no-drag;
+  app-region: no-drag;
+  user-select: none;
+  font-family: var(--font-sans, Inter, -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei UI", system-ui, sans-serif);
+}
+
+.ag-pinned-plugins-bar[hidden],
+.ag-pinned-plugins-bar:empty {
+  display: none !important;
+}
+
+.ag-pinned-plugins-bar .ag-pinned-sep {
+  width: 1px;
+  height: 14px;
+  margin: 0 4px 0 5px;
+  background-color: var(--border, rgba(128, 128, 128, 0.28));
+  flex-shrink: 0;
+  pointer-events: none;
+}
+
+/* Scheme B: Flat icon + label button (no permanent border, subtle fill on hover/active) */
+.ag-pinned-plugins-bar .ag-pinned-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 8px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted-foreground, #71717A);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 450;
+  line-height: 1;
+  cursor: pointer;
+  outline: none;
+  flex-shrink: 0;
+  -webkit-app-region: no-drag;
+  app-region: no-drag;
+  transition: background-color 120ms ease, color 120ms ease, opacity 120ms ease;
+}
+
+.ag-pinned-plugins-bar .ag-pinned-btn[hidden] {
+  display: none !important;
+}
+
+.ag-pinned-plugins-bar .ag-pinned-btn:hover {
+  background-color: var(--secondary, rgba(128, 128, 128, 0.14));
+  color: var(--foreground, inherit);
+}
+
+.ag-pinned-plugins-bar .ag-pinned-btn:focus-visible {
+  outline: 2px solid var(--primary, #2F75C3);
+  outline-offset: -2px;
+}
+
+.ag-pinned-plugins-bar .ag-pinned-btn[data-active="true"] {
+  background-color: var(--secondary, rgba(128, 128, 128, 0.18));
+  color: var(--foreground, inherit);
+  font-weight: 500;
+}
+
+.ag-pinned-plugins-bar .ag-pinned-btn[data-active="true"]::after {
+  content: "";
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 1px;
+  height: 2px;
+  border-radius: 999px;
+  background-color: var(--primary, #2F75C3);
+  pointer-events: none;
+}
+
+.ag-pinned-plugins-bar .ag-pinned-btn[data-available="false"] {
+  opacity: 0.45;
+}
+
+.ag-pinned-plugins-bar .ag-pinned-btn[data-dragging="true"] {
+  opacity: 0.42;
+}
+
+.ag-pinned-plugins-bar .ag-pinned-btn[data-drop-side="before"]::before,
+.ag-pinned-plugins-bar .ag-pinned-btn[data-drop-side="after"]::before {
+  content: "";
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  width: 2px;
+  border-radius: 999px;
+  background-color: var(--primary, #2F75C3);
+  pointer-events: none;
+}
+
+.ag-pinned-plugins-bar .ag-pinned-btn[data-drop-side="before"]::before {
+  left: -2px;
+}
+
+.ag-pinned-plugins-bar .ag-pinned-btn[data-drop-side="after"]::before {
+  right: -2px;
+}
+
+.ag-pinned-plugins-bar .ag-pinned-btn-ico {
+  width: 16px;
+  height: 16px;
+  border-radius: 3px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.ag-pinned-plugins-bar .ag-pinned-btn-ico img,
+.ag-pinned-plugins-bar .ag-pinned-btn-ico svg {
+  width: 16px;
+  height: 16px;
+  display: block;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+.ag-pinned-plugins-bar .ag-pinned-btn-label {
+  max-width: 96px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* Icon-only density (user preference or automatic narrow-window fallback) */
+.ag-pinned-plugins-bar[data-density="icon"] .ag-pinned-btn {
+  width: 28px;
+  padding: 0;
+  gap: 0;
+}
+
+.ag-pinned-plugins-bar[data-density="icon"] .ag-pinned-btn-label {
+  display: none;
+}
+
+.ag-pinned-plugins-bar[data-density="icon"] .ag-pinned-btn[data-active="true"]::after {
+  left: 6px;
+  right: 6px;
+}
+
+/* Overflow "+N" button */
+.ag-pinned-plugins-bar .ag-pinned-overflow-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 26px;
+  min-width: 28px;
+  padding: 0 6px;
+  border-radius: 6px;
+  border: 1px solid var(--border, rgba(128, 128, 128, 0.24));
+  background: transparent;
+  color: var(--muted-foreground, #71717A);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1;
+  cursor: pointer;
+  outline: none;
+  flex-shrink: 0;
+  -webkit-app-region: no-drag;
+  app-region: no-drag;
+  transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+
+.ag-pinned-plugins-bar .ag-pinned-overflow-btn[hidden] {
+  display: none !important;
+}
+
+.ag-pinned-plugins-bar .ag-pinned-overflow-btn:hover,
+.ag-pinned-plugins-bar .ag-pinned-overflow-btn[aria-expanded="true"] {
+  background-color: var(--secondary, rgba(128, 128, 128, 0.16));
+  color: var(--foreground, inherit);
+}
+
+/* Inline Pin Button inside native "⋮ → Plugins" submenu */
+[data-testid="plugins-submenu-item"] .ag-pin-submenu-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  margin-left: auto;
+  padding: 0;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--muted-foreground, #71717A);
+  cursor: pointer;
+  flex-shrink: 0;
+  opacity: 0.42;
+  transition: opacity 120ms ease, background-color 120ms ease, color 120ms ease;
+}
+
+[data-testid="plugins-submenu-item"]:hover .ag-pin-submenu-btn,
+[data-testid="plugins-submenu-item"]:focus-within .ag-pin-submenu-btn,
+[data-testid="plugins-submenu-item"] .ag-pin-submenu-btn[data-pinned="true"] {
+  opacity: 1;
+}
+
+[data-testid="plugins-submenu-item"] .ag-pin-submenu-btn:hover {
+  background-color: var(--secondary, rgba(128, 128, 128, 0.22));
+  color: var(--foreground, inherit);
+}
+
+[data-testid="plugins-submenu-item"] .ag-pin-submenu-btn[data-pinned="true"] {
+  color: var(--primary, #2F75C3);
+}
+
+[data-testid="plugins-submenu-item"] .ag-pin-submenu-btn svg {
+  width: 13px;
+  height: 13px;
+  display: block;
+  pointer-events: none;
+}
+
+/* Fixed Tooltip (bypasses titlebar overflow-hidden cleanly) */
+#ag-pinned-plugins-tooltip {
+  position: fixed;
+  z-index: 2147483640;
+  pointer-events: none;
+  padding: 4px 8px;
+  border-radius: 7px;
+  background-color: var(--card, var(--background, #FFFFFF));
+  color: var(--foreground, #0A0A0C);
+  border: 1px solid var(--border, rgba(128, 128, 128, 0.22));
+  box-shadow: 0 8px 24px -4px rgba(15, 23, 42, 0.16), 0 2px 6px rgba(15, 23, 42, 0.08);
+  font-family: var(--font-sans, Inter, -apple-system, BlinkMacSystemFont, "PingFang SC", system-ui, sans-serif);
+  font-size: 12px;
+  line-height: 1.35;
+  white-space: nowrap;
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  opacity: 0;
+  transition: opacity 100ms ease;
+}
+
+#ag-pinned-plugins-tooltip[data-visible="true"] {
+  opacity: 1;
+}
+
+/* Floating Right-Click Context Menu & Overflow Popover */
+#ag-pinned-plugins-ctx,
+#ag-pinned-plugins-overflow {
+  position: fixed;
+  z-index: 2147483642;
+  min-width: 164px;
+  max-width: 240px;
+  padding: 4px;
+  border-radius: 10px;
+  background-color: var(--card, var(--background, #FFFFFF));
+  color: var(--foreground, #0A0A0C);
+  border: 1px solid var(--border, rgba(128, 128, 128, 0.22));
+  box-shadow: 0 12px 32px -4px rgba(15, 23, 42, 0.18), 0 2px 8px -2px rgba(15, 23, 42, 0.08);
+  font-family: var(--font-sans, Inter, -apple-system, BlinkMacSystemFont, "PingFang SC", system-ui, sans-serif);
+  font-size: 12px;
+  line-height: 1.35;
+  user-select: none;
+  -webkit-app-region: no-drag;
+}
+
+:is(html.dark body, body.dark, body.theme-dark, body[data-agy-theme*="dark" i], body[data-newux-theme*="dark" i]) :is(#ag-pinned-plugins-tooltip, #ag-pinned-plugins-ctx, #ag-pinned-plugins-overflow) {
+  box-shadow: 0 20px 44px -6px rgba(0, 0, 0, 0.68), 0 4px 12px rgba(0, 0, 0, 0.42);
+}
+
+#ag-pinned-plugins-ctx .ag-pinned-menu-item,
+#ag-pinned-plugins-overflow .ag-pinned-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 8px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--foreground, inherit);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  outline: none;
+  transition: background-color 110ms ease, color 110ms ease;
+}
+
+#ag-pinned-plugins-ctx .ag-pinned-menu-item:hover:not(:disabled),
+#ag-pinned-plugins-overflow .ag-pinned-menu-item:hover:not(:disabled) {
+  background-color: var(--secondary, rgba(128, 128, 128, 0.16));
+}
+
+#ag-pinned-plugins-ctx .ag-pinned-menu-item:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+#ag-pinned-plugins-ctx .ag-pinned-menu-item[data-danger="true"]:not(:disabled) {
+  color: var(--error, #DC2626);
+}
+
+#ag-pinned-plugins-ctx .ag-pinned-menu-sep {
+  height: 1px;
+  margin: 4px 4px;
+  background-color: var(--border, rgba(128, 128, 128, 0.2));
+}
+
+#ag-pinned-plugins-overflow .ag-pinned-overflow-hdr {
+  padding: 4px 8px 5px 8px;
+  margin-bottom: 3px;
+  border-bottom: 1px solid var(--border, rgba(128, 128, 128, 0.18));
+  color: var(--muted-foreground, #71717A);
+  font-size: 11px;
+}
+
+#ag-pinned-plugins-overflow .ag-pinned-menu-ico {
+  width: 16px;
+  height: 16px;
+  border-radius: 3px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  overflow: hidden;
+}
+
+#ag-pinned-plugins-overflow .ag-pinned-menu-ico img,
+#ag-pinned-plugins-overflow .ag-pinned-menu-ico svg {
+  width: 16px;
+  height: 16px;
+  display: block;
+  object-fit: contain;
+}
+
+#ag-pinned-plugins-overflow .ag-pinned-menu-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#ag-pinned-plugins-overflow .ag-pinned-active-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background-color: var(--primary, #2F75C3);
+  flex-shrink: 0;
+}

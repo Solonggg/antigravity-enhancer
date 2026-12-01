@@ -388,6 +388,8 @@ export function createCdpManager({
 
   function buildSettingsSnapshot(activeConfig) {
     const openInCfg = activeConfig.openIn || { targets: ['idea', 'finder'], ideaPath: '', copyPath: true, customTargets: [] };
+    const pinnedCfg = activeConfig.pinnedPlugins || { displayMode: 'icon-label', items: [] };
+    const discoveredUiPlugins = Array.isArray(activeConfig.discoveredUiPlugins) ? activeConfig.discoveredUiPlugins : [];
     const openInDetectors =
       openInMod && typeof openInMod.detectOpenInTargets === 'function'
         ? openInMod.detectOpenInTargets(openInCfg)
@@ -404,9 +406,14 @@ export function createCdpManager({
           ideaPath: typeof openInCfg.ideaPath === 'string' ? openInCfg.ideaPath : '',
           copyPath: openInCfg.copyPath !== false,
           customTargetsCount: Array.isArray(openInCfg.customTargets) ? openInCfg.customTargets.length : 0
+        },
+        pinnedPlugins: {
+          displayMode: pinnedCfg.displayMode === 'icon' ? 'icon' : 'icon-label',
+          items: Array.isArray(pinnedCfg.items) ? pinnedCfg.items.slice() : []
         }
       },
-      openInDetectors
+      openInDetectors,
+      discoveredUiPlugins
     };
   }
 
@@ -931,6 +938,7 @@ export function createCdpManager({
                   version: cachedPatchVersion,
                   config: snapshot.config,
                   openInDetectors: snapshot.openInDetectors,
+                  discoveredUiPlugins: snapshot.discoveredUiPlugins,
                   agyStatus,
                   modelsInfo
                 };
@@ -986,6 +994,7 @@ export function createCdpManager({
                   version: cachedPatchVersion,
                   config: snapshot.config,
                   openInDetectors: snapshot.openInDetectors,
+                  discoveredUiPlugins: snapshot.discoveredUiPlugins,
                   agyStatus
                 };
                 if (ws.readyState === WebSocket.OPEN) {

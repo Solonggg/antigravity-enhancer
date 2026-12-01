@@ -153,7 +153,12 @@
 
       const bootUserCfg = boot.userConfig && typeof boot.userConfig === 'object' ? boot.userConfig : {};
       const bootOpenIn = bootUserCfg.openIn && typeof bootUserCfg.openIn === 'object' ? bootUserCfg.openIn : {};
+      const bootPinned =
+        (bootUserCfg.pinnedPlugins && typeof bootUserCfg.pinnedPlugins === 'object' && bootUserCfg.pinnedPlugins) ||
+        (boot.pinnedPlugins && typeof boot.pinnedPlugins === 'object' && boot.pinnedPlugins) ||
+        {};
       const bootDetectors = boot.openInDetectors && typeof boot.openInDetectors === 'object' ? boot.openInDetectors : {};
+      const bootUiPlugins = Array.isArray(boot.discoveredUiPlugins) ? boot.discoveredUiPlugins : [];
       const uiState = {
         config: {
           telemetryLayout: bootUserCfg.telemetryLayout || boot.telemetryLayout || 'compact',
@@ -164,11 +169,19 @@
             targets: Array.isArray(bootOpenIn.targets) ? bootOpenIn.targets.slice() : ['idea', 'finder'],
             copyPath: bootOpenIn.copyPath !== false,
             customTargetsCount: Number(bootOpenIn.customTargetsCount || 0)
+          },
+          pinnedPlugins: {
+            displayMode: bootPinned.displayMode === 'icon' ? 'icon' : 'icon-label',
+            items: Array.isArray(bootPinned.items) ? bootPinned.items.slice() : []
           }
         },
         openInDetectors:
           (window.__ag_settings_openin_detectors && Object.assign({}, window.__ag_settings_openin_detectors)) ||
           Object.assign({}, bootDetectors),
+        discoveredUiPlugins:
+          Array.isArray(window.__ag_settings_ui_plugins_cache) && window.__ag_settings_ui_plugins_cache.length > 0
+            ? window.__ag_settings_ui_plugins_cache
+            : bootUiPlugins,
         agyStatus: (window.__ag_settings_agy_cache && Object.assign({}, window.__ag_settings_agy_cache)) || {
           available: true,
           running: false,
@@ -184,7 +197,7 @@
         update: (() => {
           const curTag = (() => {
             const m = String(PATCH_VERSION || '').match(/^(\d+\.\d+(?:\.\d+)?)/);
-            return m ? 'v' + m[1] : 'v0.2.1';
+            return m ? 'v' + m[1] : 'v0.2.3';
           })();
           const saved =
             window.__ag_settings_update_state && typeof window.__ag_settings_update_state === 'object'
@@ -229,7 +242,7 @@
 
       function getShortVersionTag() {
         const m = String(PATCH_VERSION || '').match(/^(\d+\.\d+(?:\.\d+)?)/);
-        return m ? 'v' + m[1] : 'v0.2.1';
+        return m ? 'v' + m[1] : 'v0.2.3';
       }
 
       function getDictCountLabel() {
@@ -278,6 +291,16 @@
                 : '右键回复中的文件路径，直接用本机编辑器或文件管理器打开',
             openInTargetsLbl: '右键菜单目标',
             openInCustomNote: (n) => '另有 ' + n + ' 个自定义目标（来自配置文件）',
+            secTopBar: '顶部栏',
+            modPinnedPlugins: '顶部栏固定插件',
+            modPinnedPluginsDesc: '将常用 UI 插件固定到顶部栏右侧，一键展开或收起侧边面板',
+            pinnedPluginsSelectLbl: '已固定插件',
+            pinnedPluginsEmptyHint: '暂未检测到带侧边面板的 UI 插件',
+            pinnedPluginsSubHint: '也可在顶部栏「⋮ → Plugins」子菜单中点图钉快速固定，或右键顶部栏图标排序',
+            pinnedModeLbl: '按钮展示样式',
+            pinnedModeDesc: '图标 + 名称更直观（窄窗口自动退化为仅图标）；仅图标最省空间',
+            pinnedModeIconLabel: '图标 + 名称',
+            pinnedModeIcon: '仅图标',
             secNextPrompt: '下一步预测',
             modSuggest: '输入框下一句预测',
             modSuggestDescPre: '回复结束后预测下一句输入，按 ',
@@ -350,6 +373,16 @@
               : 'Right-click file paths in replies to open in local editors or File Manager',
           openInTargetsLbl: 'Context Menu Targets',
           openInCustomNote: (n) => '+' + n + ' custom target(s) from config file',
+          secTopBar: 'Top Bar',
+          modPinnedPlugins: 'Pin Plugins to Top Bar',
+          modPinnedPluginsDesc: 'Pin UI plugins next to the top-bar menu to toggle side panels in one click',
+          pinnedPluginsSelectLbl: 'Pinned Plugins',
+          pinnedPluginsEmptyHint: 'No UI plugins with side panels detected yet',
+          pinnedPluginsSubHint: 'You can also click the pin icon inside "⋮ → Plugins" or right-click pinned buttons to reorder',
+          pinnedModeLbl: 'Button Style',
+          pinnedModeDesc: 'Icon + Name for clarity (auto-compacts on narrow windows), or Icon Only',
+          pinnedModeIconLabel: 'Icon + Name',
+          pinnedModeIcon: 'Icon Only',
           secNextPrompt: 'Next Prompt',
           modSuggest: 'Prompt Suggestions',
           modSuggestDescPre: 'Predict the next prompt after replies; press ',
@@ -688,6 +721,10 @@
         let familiesChanged = false;
         if (res.config) {
           const nextOpenIn = res.config.openIn && typeof res.config.openIn === 'object' ? res.config.openIn : uiState.config.openIn;
+          const nextPinned =
+            res.config.pinnedPlugins && typeof res.config.pinnedPlugins === 'object'
+              ? res.config.pinnedPlugins
+              : uiState.config.pinnedPlugins;
           uiState.config = {
             telemetryLayout: res.config.telemetryLayout || uiState.config.telemetryLayout,
             telemetryCacheMode: res.config.telemetryCacheMode || uiState.config.telemetryCacheMode,
@@ -698,12 +735,20 @@
               ideaPath: typeof nextOpenIn.ideaPath === 'string' ? nextOpenIn.ideaPath : uiState.config.openIn.ideaPath,
               copyPath: nextOpenIn.copyPath !== false,
               customTargetsCount: Number(nextOpenIn.customTargetsCount || 0)
+            },
+            pinnedPlugins: {
+              displayMode: nextPinned.displayMode === 'icon' ? 'icon' : 'icon-label',
+              items: Array.isArray(nextPinned.items) ? nextPinned.items.slice() : uiState.config.pinnedPlugins.items
             }
           };
         }
         if (res.openInDetectors && typeof res.openInDetectors === 'object') {
           uiState.openInDetectors = Object.assign({}, res.openInDetectors);
           window.__ag_settings_openin_detectors = Object.assign({}, res.openInDetectors);
+        }
+        if (Array.isArray(res.discoveredUiPlugins)) {
+          uiState.discoveredUiPlugins = res.discoveredUiPlugins.slice();
+          window.__ag_settings_ui_plugins_cache = res.discoveredUiPlugins.slice();
         }
         if (res.agyStatus) {
           uiState.agyStatus = Object.assign({}, res.agyStatus);
@@ -809,6 +854,17 @@
           }
           if (typeof patch.openIn.ideaPath === 'string') {
             uiState.config.openIn.ideaPath = patch.openIn.ideaPath;
+          }
+        }
+        if (patch.pinnedPlugins && typeof patch.pinnedPlugins === 'object') {
+          if (!uiState.config.pinnedPlugins) {
+            uiState.config.pinnedPlugins = { displayMode: 'icon-label', items: [] };
+          }
+          if (patch.pinnedPlugins.displayMode === 'icon' || patch.pinnedPlugins.displayMode === 'icon-label') {
+            uiState.config.pinnedPlugins.displayMode = patch.pinnedPlugins.displayMode;
+          }
+          if (Array.isArray(patch.pinnedPlugins.items)) {
+            uiState.config.pinnedPlugins.items = patch.pinnedPlugins.items.slice();
           }
         }
         window.__ag_settings_saved_label = 'saved';
@@ -1337,6 +1393,67 @@
         );
       }
 
+      function getEffectiveUiPluginsForSettings() {
+        try {
+          if (
+            window.__agPinnedPluginsHelpers &&
+            typeof window.__agPinnedPluginsHelpers.getDiscoveredUiPlugins === 'function'
+          ) {
+            const liveMerged = window.__agPinnedPluginsHelpers.getDiscoveredUiPlugins();
+            if (Array.isArray(liveMerged) && liveMerged.length > 0) return liveMerged;
+          }
+        } catch {}
+        return Array.isArray(uiState.discoveredUiPlugins) ? uiState.discoveredUiPlugins : [];
+      }
+
+      function renderPinnedPluginsSubrow(s, pinnedCfg) {
+        const pinnedItems = Array.isArray(pinnedCfg && pinnedCfg.items) ? pinnedCfg.items : [];
+        const pinnedSet = new Set(pinnedItems);
+        const plugins = getEffectiveUiPluginsForSettings();
+        const fallbackSvg =
+          '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round" aria-hidden="true">' +
+          '<path d="M6.2 2.8a1.4 1.4 0 1 1 2.8 0h2.4a1 1 0 0 1 1 1v2.4a1.4 1.4 0 1 1 0 2.8v2.4a1 1 0 0 1-1 1H3.8a1 1 0 0 1-1-1V3.8a1 1 0 0 1 1-1h2.4z"/>' +
+          '</svg>';
+
+        const chipsHtml =
+          plugins.length > 0
+            ? plugins
+                .map((p) => {
+                  const on = pinnedSet.has(p.id);
+                  const iconHtml = p.iconDataUri
+                    ? '<span class="ag-s-target-ico"><img src="' + escHtml(p.iconDataUri) + '" alt="" /></span>'
+                    : '<span class="ag-s-target-ico">' + fallbackSvg + '</span>';
+                  return (
+                    '<button type="button" class="ag-s-target-chip" data-pin-plugin-id="' +
+                    escHtml(p.id) +
+                    '" aria-pressed="' +
+                    (on ? 'true' : 'false') +
+                    '">' +
+                    iconHtml +
+                    '<span>' +
+                    escHtml(p.title || p.id) +
+                    '</span>' +
+                    '</button>'
+                  );
+                })
+                .join('')
+            : '<span class="ag-s-sub-desc">' + escHtml(s.pinnedPluginsEmptyHint) + '</span>';
+
+        return (
+          '<div class="ag-s-openin-line">' +
+          '<span class="ag-s-sub-label">' +
+          escHtml(s.pinnedPluginsSelectLbl) +
+          '</span>' +
+          '<div class="ag-s-openin-chips">' +
+          chipsHtml +
+          '</div>' +
+          '</div>' +
+          '<div class="ag-s-sub-desc">' +
+          escHtml(s.pinnedPluginsSubHint) +
+          '</div>'
+        );
+      }
+
       function renderPane() {
         const navBtn = document.getElementById('ag-settings-nav-btn');
         const s = getStrings();
@@ -1357,6 +1474,8 @@
         const usageStatsOn = typeof mods.usageStats === 'boolean' ? mods.usageStats : legacyMetricsOn;
         const anyStatusBarOn = Boolean(sessionStatusOn || usageStatsOn);
         const openInOn = mods.openIn !== false;
+        const pinnedOn = mods.pinnedPlugins !== false;
+        const pinnedCfg = cfg.pinnedPlugins || { displayMode: 'icon-label', items: [] };
         const psOn = Boolean(mods.promptSuggestions);
         const selInfo = findSelectedModelInfo(cfg.promptSuggestionModel);
         const savedActive = Boolean(window.__ag_settings_saved_until && Date.now() < window.__ag_settings_saved_until);
@@ -1515,6 +1634,56 @@
           renderOpenInSubrow(s, cfg.openIn) +
           '</div>' +
           '</div>' +
+          '</div>' +
+          '</div>' +
+          // Section 2.5: Top Bar (Pinned UI Plugins + Display Mode)
+          '<div>' +
+          '<div class="ag-s-section-head"><span class="ag-s-section-title">' +
+          escHtml(s.secTopBar) +
+          '</span></div>' +
+          '<div class="ag-s-card">' +
+          '<div class="ag-s-row">' +
+          '<div class="ag-s-row-main">' +
+          '<div class="ag-s-row-info"><label class="ag-s-row-label" for="ag-s-sw-pinned">' +
+          escHtml(s.modPinnedPlugins) +
+          '</label><div class="ag-s-row-desc">' +
+          escHtml(s.modPinnedPluginsDesc) +
+          '</div></div>' +
+          '<input id="ag-s-sw-pinned" type="checkbox" switch role="switch" class="ag-s-switch" data-bind-mod="pinnedPlugins" aria-label="' +
+          escHtml(s.modPinnedPlugins) +
+          '" ' +
+          (pinnedOn ? 'checked' : '') +
+          ' />' +
+          '</div>' +
+          '<div class="ag-s-subrow ag-s-subrow-stack"' +
+          (pinnedOn ? '' : ' hidden') +
+          '>' +
+          renderPinnedPluginsSubrow(s, pinnedCfg) +
+          '</div>' +
+          '</div>' +
+          '<div class="ag-s-row"' +
+          (pinnedOn ? '' : ' hidden') +
+          '><div class="ag-s-row-main">' +
+          '<div class="ag-s-row-info"><div class="ag-s-row-label">' +
+          escHtml(s.pinnedModeLbl) +
+          '</div><div class="ag-s-row-desc">' +
+          escHtml(s.pinnedModeDesc) +
+          '</div></div>' +
+          '<div class="ag-s-seg" role="group" aria-label="' +
+          escHtml(s.pinnedModeLbl) +
+          '">' +
+          '<button type="button" class="ag-s-seg-btn" data-seg="pinnedPlugins.displayMode" data-val="icon-label" aria-pressed="' +
+          (pinnedCfg.displayMode !== 'icon' ? 'true' : 'false') +
+          '">' +
+          escHtml(s.pinnedModeIconLabel) +
+          '</button>' +
+          '<button type="button" class="ag-s-seg-btn" data-seg="pinnedPlugins.displayMode" data-val="icon" aria-pressed="' +
+          (pinnedCfg.displayMode === 'icon' ? 'true' : 'false') +
+          '">' +
+          escHtml(s.pinnedModeIcon) +
+          '</button>' +
+          '</div>' +
+          '</div></div>' +
           '</div>' +
           '</div>' +
           // Section 3: Next Prompt (Prompt Suggestions + Model Picker)
@@ -1678,6 +1847,26 @@
             return;
           }
 
+          const pinChip = ev.target && ev.target.closest ? ev.target.closest('[data-pin-plugin-id]') : null;
+          if (pinChip) {
+            ev.preventDefault();
+            ev.stopPropagation();
+            const id = pinChip.getAttribute('data-pin-plugin-id');
+            if (!id) return;
+            const cur =
+              uiState.config.pinnedPlugins && Array.isArray(uiState.config.pinnedPlugins.items)
+                ? uiState.config.pinnedPlugins.items.slice()
+                : [];
+            const idx = cur.indexOf(id);
+            if (idx >= 0) {
+              cur.splice(idx, 1);
+            } else {
+              cur.push(id);
+            }
+            commitPatch({ pinnedPlugins: { items: cur } });
+            return;
+          }
+
           const trigger = ev.target && ev.target.closest ? ev.target.closest('#ag-s-model-trigger') : null;
           if (trigger) {
             ev.preventDefault();
@@ -1698,6 +1887,13 @@
           if (seg) {
             const field = seg.getAttribute('data-seg');
             const val = seg.getAttribute('data-val');
+            if (field === 'pinnedPlugins.displayMode' && (val === 'icon' || val === 'icon-label')) {
+              const curMode = (uiState.config.pinnedPlugins && uiState.config.pinnedPlugins.displayMode) || 'icon-label';
+              if (curMode !== val) {
+                commitPatch({ pinnedPlugins: { displayMode: val } });
+              }
+              return;
+            }
             if (field && val && uiState.config[field] !== val) {
               commitPatch({ [field]: val });
             }

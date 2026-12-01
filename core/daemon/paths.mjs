@@ -15,7 +15,7 @@ export const CORE_DIR = path.join(ROOT_DIR, 'core');
 export const STYLES_DIR = path.join(CORE_DIR, 'styles');
 export const RUNTIME_DIR = path.join(CORE_DIR, 'runtime');
 export const USER_DIR = path.join(ROOT_DIR, 'user');
-const FALLBACK_BASE_VERSION = '0.2.1';
+const FALLBACK_BASE_VERSION = '0.2.3';
 
 export function readLocalBaseVersion(rootDir = ROOT_DIR) {
   for (const rel of ['package.json', path.join('core', 'manifest.json')]) {
@@ -58,6 +58,35 @@ if (fs.existsSync(path.join(__dirname, 'open-in.mjs'))) {
       sanitizeOpenInPatch: mod.sanitizeOpenInPatch,
       getOpenInMenuDescriptors: mod.getOpenInMenuDescriptors,
       detectOpenInTargets: mod.detectOpenInTargets
+    };
+  } catch {}
+}
+
+let pinnedPluginsHelpers = {
+  normalizePinnedPluginsConfig: (raw) => ({
+    displayMode: raw?.displayMode === 'icon' ? 'icon' : 'icon-label',
+    items: Array.isArray(raw?.items) ? raw.items.filter((x) => typeof x === 'string' && x.trim()) : []
+  }),
+  sanitizePinnedPluginsPatch: (cur, patch) => {
+    const base = pinnedPluginsHelpers.normalizePinnedPluginsConfig(cur);
+    if (!patch || typeof patch !== 'object' || Array.isArray(patch)) return base;
+    return {
+      displayMode:
+        patch.displayMode === 'icon' || patch.displayMode === 'icon-label' ? patch.displayMode : base.displayMode,
+      items: Array.isArray(patch.items)
+        ? patch.items.filter((x) => typeof x === 'string' && x.trim())
+        : base.items
+    };
+  },
+  discoverUiPlugins: () => []
+};
+if (fs.existsSync(path.join(__dirname, 'pinned-plugins.mjs'))) {
+  try {
+    const mod = await import('./pinned-plugins.mjs');
+    pinnedPluginsHelpers = {
+      normalizePinnedPluginsConfig: mod.normalizePinnedPluginsConfig,
+      sanitizePinnedPluginsPatch: mod.sanitizePinnedPluginsPatch,
+      discoverUiPlugins: mod.discoverUiPlugins
     };
   } catch {}
 }
@@ -200,6 +229,7 @@ const EDITABLE_MODULE_KEYS = new Set([
   'sessionStatus',
   'usageStats',
   'openIn',
+  'pinnedPlugins',
   'promptSuggestions',
   'deadlockHealer',
   'zoomShortcuts',
@@ -252,6 +282,9 @@ export function sanitizeConfigPatch(currentCfg, patch) {
   if (patch.openIn && typeof patch.openIn === 'object' && !Array.isArray(patch.openIn)) {
     base.openIn = openInHelpers.sanitizeOpenInPatch(base.openIn, patch.openIn);
   }
+  if (patch.pinnedPlugins && typeof patch.pinnedPlugins === 'object' && !Array.isArray(patch.pinnedPlugins)) {
+    base.pinnedPlugins = pinnedPluginsHelpers.sanitizePinnedPluginsPatch(base.pinnedPlugins, patch.pinnedPlugins);
+  }
 
   return base;
 }
@@ -275,6 +308,7 @@ export function createBundleController({ safeMode = false, cliChannel = null, ha
       sessionStatus: true,
       usageStats: Boolean(hasSqlite),
       openIn: true,
+      pinnedPlugins: true,
       promptSuggestions: false,
       deadlockHealer: true,
       zoomShortcuts: true,
@@ -283,6 +317,8 @@ export function createBundleController({ safeMode = false, cliChannel = null, ha
       customJs: true
     },
     openIn: openInHelpers.normalizeOpenInConfig(null),
+    pinnedPlugins: pinnedPluginsHelpers.normalizePinnedPluginsConfig(null),
+    discoveredUiPlugins: [],
     selectors: {},
     allowedOrigins: DEFAULT_ALLOWED_ORIGINS,
     endpoints: []
@@ -345,6 +381,7 @@ export function createBundleController({ safeMode = false, cliChannel = null, ha
       usageStats: typeof rawModules.usageStats === 'boolean' ? rawModules.usageStats : legacyMetrics,
       metrics: false,
       openIn: rawModules.openIn !== false,
+      pinnedPlugins: rawModules.pinnedPlugins !== false,
       promptSuggestions: rawModules.promptSuggestions === true,
       deadlockHealer: rawModules.deadlockHealer !== false,
       zoomShortcuts: rawModules.zoomShortcuts !== false,
@@ -363,6 +400,9 @@ export function createBundleController({ safeMode = false, cliChannel = null, ha
     const hasOpenInFiles =
       fs.existsSync(path.join(RUNTIME_DIR, '65-open-in.js')) &&
       fs.existsSync(path.join(CORE_DIR, 'daemon', 'open-in.mjs'));
+    const hasPinnedPluginsFiles =
+      fs.existsSync(path.join(RUNTIME_DIR, '68-pinned-plugins.js')) &&
+      fs.existsSync(path.join(CORE_DIR, 'daemon', 'pinned-plugins.mjs'));
     const hasPromptSuggestFiles =
       fs.existsSync(path.join(RUNTIME_DIR, '70-prompt-suggestions.js')) &&
       fs.existsSync(path.join(CORE_DIR, 'daemon', 'prompt-suggest.mjs'));
@@ -377,6 +417,7 @@ export function createBundleController({ safeMode = false, cliChannel = null, ha
     }
     modules.metrics = Boolean(modules.sessionStatus || modules.usageStats);
     if (!hasOpenInFiles) modules.openIn = false;
+    if (!hasPinnedPluginsFiles) modules.pinnedPlugins = false;
     if (!hasPromptSuggestFiles) modules.promptSuggestions = false;
     if (!hasGuardsFile) {
       modules.deadlockHealer = false;
@@ -394,6 +435,10 @@ export function createBundleController({ safeMode = false, cliChannel = null, ha
         return det ? Boolean(det.available) : true;
       })
     };
+    const pinnedPlugins = pinnedPluginsHelpers.normalizePinnedPluginsConfig(safeMode ? null : userCfg.pinnedPlugins);
+    const discoveredUiPlugins = hasPinnedPluginsFiles
+      ? pinnedPluginsHelpers.discoverUiPlugins({ channel })
+      : [];
     const endpoints = resolveActiveChannelEndpoints(channel, userCfg, cliOpts);
 
     const normalizedSelectors = Object.assign({}, userCfg.selectors || {});
@@ -432,6 +477,8 @@ export function createBundleController({ safeMode = false, cliChannel = null, ha
       promptSuggestionModel,
       modules,
       openIn,
+      pinnedPlugins,
+      discoveredUiPlugins,
       selectors: normalizedSelectors,
       allowedOrigins: Array.isArray(userCfg.allowedOrigins) ? userCfg.allowedOrigins : DEFAULT_ALLOWED_ORIGINS,
       endpoints
@@ -442,6 +489,7 @@ export function createBundleController({ safeMode = false, cliChannel = null, ha
       if (base === '30-telemetry.css') return Boolean(modules.metrics);
       if (base === '40-prompt-suggestions.css') return Boolean(modules.promptSuggestions);
       if (base === '42-open-in.css') return Boolean(modules.openIn);
+      if (base === '43-pinned-plugins.css') return Boolean(modules.pinnedPlugins);
       if (base === '45-settings-ui.css') return Boolean(enabled);
       return Boolean(enabled);
     });
@@ -470,6 +518,8 @@ export function createBundleController({ safeMode = false, cliChannel = null, ha
           modules,
           openIn: openInDescriptors,
           ideaPath: openIn.ideaPath,
+          pinnedPlugins,
+          discoveredUiPlugins: discoveredUiPlugins.map((p) => p.id + ':' + p.title),
           selectors: activeConfig.selectors
         })
       )
@@ -492,6 +542,8 @@ export function createBundleController({ safeMode = false, cliChannel = null, ha
       modules,
       openIn: openInDescriptors,
       openInDetectors,
+      pinnedPlugins,
+      discoveredUiPlugins,
       selectors: activeConfig.selectors,
       userConfig: {
         enabled,
@@ -506,6 +558,10 @@ export function createBundleController({ safeMode = false, cliChannel = null, ha
           ideaPath: openIn.ideaPath,
           copyPath: openIn.copyPath,
           customTargetsCount: openIn.customTargets.length
+        },
+        pinnedPlugins: {
+          displayMode: pinnedPlugins.displayMode,
+          items: pinnedPlugins.items
         }
       },
       customJs

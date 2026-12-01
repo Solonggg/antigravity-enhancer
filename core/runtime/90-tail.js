@@ -7,6 +7,10 @@
     modules: Object.assign({}, MODULES),
     telemetryLayout: boot.telemetryLayout || 'compact',
     openIn: boot.openIn && typeof boot.openIn === 'object' ? boot.openIn : { targets: [], copyPath: true },
+    pinnedPlugins:
+      boot.pinnedPlugins && typeof boot.pinnedPlugins === 'object'
+        ? boot.pinnedPlugins
+        : { displayMode: 'icon-label', items: [] },
     dict: typeof DICT !== 'undefined' ? DICT : {},
     get metrics() {
       return window.__ag_last_metrics || null;
@@ -47,6 +51,9 @@
     }
     if (typeof mountOpenIn === 'function') {
       mountOpenIn();
+    }
+    if (typeof mountPinnedPlugins === 'function') {
+      mountPinnedPlugins();
     }
     if (typeof mountPromptSuggestions === 'function') {
       mountPromptSuggestions();

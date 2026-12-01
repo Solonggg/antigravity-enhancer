@@ -275,6 +275,7 @@ export async function inspectLiveWindow(portFileOrEnv, fallbackPort = 9222) {
                 protoSafe: window.__ag_i18n_dict ? Object.getPrototypeOf(window.__ag_i18n_dict) === null : false,
                 modules: window.__AG_ENHANCER_CTX__ ? window.__AG_ENHANCER_CTX__.modules : null,
                 openInMounted: typeof window.__agOpenInHelpers === 'object',
+                pinnedPluginsMounted: typeof window.__agPinnedPluginsHelpers === 'object',
                 pillMounted: !!document.getElementById('ag-live-metrics-pill'),
                 pillText: document.getElementById('ag-live-metrics-pill')?.textContent || null
               }))()`,

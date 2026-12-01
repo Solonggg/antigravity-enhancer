@@ -647,10 +647,13 @@
   flex-shrink: 0;
 }
 
-#ag-settings-pane .ag-s-target-ico svg {
+#ag-settings-pane .ag-s-target-ico svg,
+#ag-settings-pane .ag-s-target-ico img {
   width: 14px;
   height: 14px;
   display: block;
+  object-fit: contain;
+  border-radius: 3px;
 }
 
 #ag-settings-pane .ag-s-btn-secondary,

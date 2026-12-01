@@ -10,6 +10,7 @@
     "sessionStatus": true,
     "usageStats": true,
     "openIn": true,
+    "pinnedPlugins": true,
     "promptSuggestions": false,
     "deadlockHealer": true,
     "zoomShortcuts": true,
@@ -24,5 +25,9 @@
     ],
     "ideaPath": "",
     "copyPath": true
+  },
+  "pinnedPlugins": {
+    "displayMode": "icon-label",
+    "items": []
   }
 }
