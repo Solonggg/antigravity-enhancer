@@ -58,7 +58,7 @@
         '</svg>'
       );
     }
-    if (key === 'cursor') {
+    if (key === 'grok-build' || key === 'cursor') {
       return (
         '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">' +
         '<rect x="1.5" y="1.5" width="21" height="21" rx="5" fill="#141518"/>' +
@@ -675,7 +675,12 @@
             label += zh ? '（第 ' + target.line + ' 行）' : ' (Line ' + target.line + ')';
           }
           const isKnownApp =
-            item.id === 'idea' || item.id === 'finder' || item.id === 'vscode' || item.id === 'cursor' || item.id === 'zed';
+            item.id === 'idea' ||
+            item.id === 'finder' ||
+            item.id === 'vscode' ||
+            item.id === 'grok-build' ||
+            item.id === 'cursor' ||
+            item.id === 'zed';
           appendMenuItemContent(btn, isKnownApp ? item.id : 'command', label, !isKnownApp);
           btn.addEventListener('click', (ev) => {
             ev.preventDefault();

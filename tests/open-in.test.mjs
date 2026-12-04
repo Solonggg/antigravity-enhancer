@@ -75,13 +75,17 @@ test('parseFileTarget parses file:// URIs, POSIX paths, UTF-8 spaces, and reject
   assert.equal(formatCopyPath({ path: '/Users/dev/README.md', line: null }), '/Users/dev/README.md');
 });
 
-test('normalizeOpenInConfig & sanitizeOpenInPatch enforce simplified 5-target allowlist and block customTargets injection', () => {
-  assert.deepEqual(OPEN_IN_TARGET_IDS, ['idea', 'finder', 'zed', 'vscode', 'cursor']);
+test('normalizeOpenInConfig & sanitizeOpenInPatch enforce simplified 5-target allowlist, migrate cursor -> grok-build, and block customTargets injection', () => {
+  assert.deepEqual(OPEN_IN_TARGET_IDS, ['idea', 'finder', 'zed', 'vscode', 'grok-build']);
 
   const defaults = normalizeOpenInConfig(null);
   assert.deepEqual(defaults.targets, ['idea', 'finder']);
   assert.equal(defaults.copyPath, true);
   assert.deepEqual(defaults.customTargets, []);
+
+  // Legacy 'cursor' target auto-migrates to 'grok-build' without duplicates
+  const migrated = normalizeOpenInConfig({ targets: ['idea', 'cursor', 'grok-build'] });
+  assert.deepEqual(migrated.targets, ['idea', 'grok-build']);
 
   // Existing config with config-file-only customTargets
   const withCustom = normalizeOpenInConfig({
@@ -89,20 +93,21 @@ test('normalizeOpenInConfig & sanitizeOpenInPatch enforce simplified 5-target al
     ideaPath: '/opt/homebrew/bin/idea',
     customTargets: [
       { id: 'subl', label: 'Sublime', command: 'subl', args: ['{path}:{line}'] },
-      { id: 'idea', label: 'Shadow built-in', command: 'evil' }
+      { id: 'idea', label: 'Shadow built-in', command: 'evil' },
+      { id: 'cursor', label: 'Shadow legacy alias', command: 'evil2' }
     ]
   });
   assert.deepEqual(withCustom.targets, ['idea', 'zed']);
   assert.equal(withCustom.customTargets.length, 1);
   assert.equal(withCustom.customTargets[0].id, 'subl');
 
-  // Renderer patch cannot overwrite/inject customTargets or invalid ideaPath
+  // Renderer patch cannot overwrite/inject customTargets or invalid ideaPath, and normalizes legacy cursor alias
   const patched = sanitizeOpenInPatch(withCustom, {
     targets: ['finder', 'vscode', 'cursor', 'webstorm', 'evil'],
     ideaPath: 'relative/not/allowed',
     customTargets: [{ id: 'pwn', label: 'Pwn', command: '/bin/sh', args: ['-c', 'whoami'] }]
   });
-  assert.deepEqual(patched.targets, ['finder', 'vscode', 'cursor']);
+  assert.deepEqual(patched.targets, ['finder', 'vscode', 'grok-build']);
   assert.equal(patched.ideaPath, '/opt/homebrew/bin/idea', 'invalid ideaPath must be ignored');
   assert.equal(patched.customTargets.length, 1);
   assert.equal(patched.customTargets[0].id, 'subl', 'existing config-file customTargets preserved untouched');
@@ -110,20 +115,23 @@ test('normalizeOpenInConfig & sanitizeOpenInPatch enforce simplified 5-target al
   const clearedIdea = sanitizeOpenInPatch(patched, { ideaPath: '' });
   assert.equal(clearedIdea.ideaPath, '');
 
-  const desc = getOpenInMenuDescriptors(withCustom, { platform: 'darwin' });
+  const desc = getOpenInMenuDescriptors(patched, { platform: 'darwin' });
   assert.deepEqual(
     desc.targets.map((t) => t.id),
-    ['idea', 'zed', 'subl']
+    ['finder', 'vscode', 'grok-build', 'subl']
   );
-  assert.equal(desc.targets[0].labelZh, '在 IDEA 中打开');
-  assert.equal(desc.targets[0].labelEn, 'Open in IDEA');
+  const gbDesc = desc.targets.find((t) => t.id === 'grok-build');
+  assert.equal(gbDesc.labelZh, '在 Grok Build 中打开');
+  assert.equal(gbDesc.labelEn, 'Open in Grok Build');
 });
 
-test('resolveIdeaLauncher, resolvePresetLauncher, and detectOpenInTargets detect simplified core editors accurately', () => {
+test('resolveIdeaLauncher, resolvePresetLauncher, and detectOpenInTargets detect simplified core editors (incl. Grok Build & legacy Cursor) accurately', () => {
   const homeDir = '/Users/tester';
   const toolboxBin = path.join(homeDir, 'Library/Application Support/JetBrains/Toolbox/scripts/idea');
   const appBin = '/Applications/IntelliJ IDEA.app/Contents/MacOS/idea';
   const zedCli = '/opt/homebrew/bin/zed';
+  const grokBuildAppBundle = '/Applications/Grok Build.app';
+  const grokBuildAppBin = '/Applications/Grok Build.app/Contents/Resources/app/bin/grok-build';
   const cursorAppBin = '/Applications/Cursor.app/Contents/Resources/app/bin/cursor';
 
   assert.equal(
@@ -142,28 +150,43 @@ test('resolveIdeaLauncher, resolvePresetLauncher, and detectOpenInTargets detect
     toolboxBin
   );
 
-  const existsSyncFn = (p) => p === zedCli || p === cursorAppBin;
-  assert.deepEqual(resolvePresetLauncher('zed', { homeDir, envPath: '', existsSyncFn }), {
+  // Grok Build.app preferred over legacy Cursor.app when both exist
+  const bothExists = (p) => p === zedCli || p === grokBuildAppBundle || p === grokBuildAppBin || p === cursorAppBin;
+  assert.deepEqual(resolvePresetLauncher('zed', { homeDir, envPath: '', existsSyncFn: bothExists, platform: 'darwin' }), {
     bin: zedCli,
     appBundle: null,
     isCliScript: true
   });
-  assert.deepEqual(resolvePresetLauncher('cursor', { homeDir, envPath: '', existsSyncFn }), {
+  assert.deepEqual(resolvePresetLauncher('grok-build', { homeDir, envPath: '', existsSyncFn: bothExists, platform: 'darwin' }), {
+    bin: grokBuildAppBin,
+    appBundle: grokBuildAppBundle,
+    isCliScript: false
+  });
+  // Legacy 'cursor' alias resolves to the same Grok Build launcher
+  assert.deepEqual(resolvePresetLauncher('cursor', { homeDir, envPath: '', existsSyncFn: bothExists, platform: 'darwin' }), {
+    bin: grokBuildAppBin,
+    appBundle: grokBuildAppBundle,
+    isCliScript: false
+  });
+  // Legacy Cursor.app fallback works when Grok Build.app is not yet installed
+  const legacyOnly = (p) => p === zedCli || p === cursorAppBin;
+  assert.deepEqual(resolvePresetLauncher('grok-build', { homeDir, envPath: '', existsSyncFn: legacyOnly, platform: 'darwin' }), {
     bin: cursorAppBin,
     appBundle: null,
     isCliScript: false
   });
-  assert.deepEqual(resolvePresetLauncher('webstorm', { homeDir, envPath: '', existsSyncFn }), {
+  assert.deepEqual(resolvePresetLauncher('webstorm', { homeDir, envPath: '', existsSyncFn: legacyOnly, platform: 'darwin' }), {
     bin: null,
     appBundle: null,
     isCliScript: false
   });
 
-  const detected = detectOpenInTargets({}, { homeDir, envPath: '', existsSyncFn, platform: 'darwin' });
+  const detected = detectOpenInTargets({}, { homeDir, envPath: '', existsSyncFn: bothExists, platform: 'darwin' });
   assert.equal(detected.idea.available, false);
   assert.equal(detected.finder.available, true);
   assert.equal(detected.zed.available, true);
-  assert.equal(detected.cursor.available, true);
+  assert.equal(detected['grok-build'].available, true);
+  assert.equal(detected['grok-build'].path, grokBuildAppBin);
   assert.equal(detected.vscode.available, false);
 });
 
@@ -190,9 +213,9 @@ test('validateTargetPath, buildOpenCommand, and executeOpenAction prevent shell 
     copyPath: true
   };
 
-  // Unenabled target (cursor) is rejected
+  // Unenabled target (grok-build / legacy cursor alias) is rejected
   const blocked = await executeOpenAction(
-    { targetId: 'cursor', path: '/Users/tester/a.ts' },
+    { targetId: 'grok-build', path: '/Users/tester/a.ts' },
     openInCfg,
     { execFileFn, statSyncFn: () => ({ isDirectory: () => false }) }
   );
@@ -311,7 +334,7 @@ test('65-open-in.js runtime extracts file targets from attributes, React props, 
   const helpers = sandbox.__agOpenInHelpers;
   assert.ok(helpers, '__agOpenInHelpers must be mounted when openIn is enabled');
   assert.equal(typeof sandbox.__ag_open_in_icon_svg, 'function', '65-open-in.js should expose __ag_open_in_icon_svg');
-  for (const id of ['idea', 'finder', 'vscode', 'cursor', 'zed', 'copy', 'command']) {
+  for (const id of ['idea', 'finder', 'vscode', 'grok-build', 'cursor', 'zed', 'copy', 'command']) {
     const svg = sandbox.__ag_open_in_icon_svg(id);
     assert.ok(svg.startsWith('<svg ') && svg.endsWith('</svg>'), `icon for ${id} should be valid inline SVG`);
     assert.ok(!svg.includes('<defs'), `icon for ${id} should avoid <defs> IDs`);
@@ -420,7 +443,7 @@ test('Windows Open-In path parsing, validation, editor detection, and safe comma
 
   // 3. ideaPath config & menu descriptors on win32
   const winCfg = normalizeOpenInConfig({
-    targets: ['idea', 'finder', 'vscode', 'cursor', 'zed'],
+    targets: ['idea', 'finder', 'vscode', 'grok-build', 'zed'],
     ideaPath: 'C:\\Program Files\\JetBrains\\IntelliJ IDEA 2025.1\\bin\\idea64.exe'
   });
   assert.equal(winCfg.ideaPath, 'C:\\Program Files\\JetBrains\\IntelliJ IDEA 2025.1\\bin\\idea64.exe');
@@ -429,7 +452,7 @@ test('Windows Open-In path parsing, validation, editor detection, and safe comma
   assert.equal(explorerDesc.labelZh, '在资源管理器中显示');
   assert.equal(explorerDesc.labelEn, 'Reveal in Explorer');
 
-  // 4. Windows editor detection (Toolbox idea.cmd, Program Files idea64.exe, VS Code sibling Code.exe, Cursor, Zed)
+  // 4. Windows editor detection (Toolbox idea.cmd, Program Files idea64.exe, VS Code sibling Code.exe, Grok Build / legacy Cursor, Zed)
   const homeDir = 'C:\\Users\\tester';
   const env = {
     LOCALAPPDATA: 'C:\\Users\\tester\\AppData\\Local',
@@ -441,6 +464,7 @@ test('Windows Open-In path parsing, validation, editor detection, and safe comma
   const toolboxIdeaCmd = 'C:\\Users\\tester\\AppData\\Local\\JetBrains\\Toolbox\\scripts\\idea.cmd';
   const codeCmd = 'C:\\Users\\tester\\AppData\\Local\\Programs\\Microsoft VS Code\\bin\\code.cmd';
   const codeExe = 'C:\\Users\\tester\\AppData\\Local\\Programs\\Microsoft VS Code\\Code.exe';
+  const grokBuildExe = 'C:\\Users\\tester\\AppData\\Local\\Programs\\Grok Build\\Grok Build.exe';
   const cursorExe = 'C:\\Users\\tester\\AppData\\Local\\Programs\\cursor\\Cursor.exe';
   const zedExe = 'C:\\Users\\tester\\AppData\\Local\\Programs\\Zed\\bin\\zed.exe';
 
@@ -471,6 +495,18 @@ test('Windows Open-In path parsing, validation, editor detection, and safe comma
     { bin: codeExe, appBundle: null, isCliScript: false }
   );
 
+  // Grok Build.exe detected directly, and falls back to legacy Cursor.exe when Grok Build.exe absent
+  assert.deepEqual(
+    resolvePresetLauncher('grok-build', {
+      platform: 'win32',
+      homeDir,
+      env,
+      envPath: '',
+      existsSyncFn: (p) => p === grokBuildExe
+    }),
+    { bin: grokBuildExe, appBundle: null, isCliScript: false }
+  );
+
   const detected = detectOpenInTargets(
     {},
     {
@@ -488,8 +524,8 @@ test('Windows Open-In path parsing, validation, editor detection, and safe comma
   assert.equal(detected.finder.path, 'explorer.exe');
   assert.equal(detected.vscode.available, true);
   assert.equal(detected.vscode.path, codeExe);
-  assert.equal(detected.cursor.available, true);
-  assert.equal(detected.cursor.path, cursorExe);
+  assert.equal(detected['grok-build'].available, true);
+  assert.equal(detected['grok-build'].path, cursorExe);
   assert.equal(detected.zed.available, true);
   assert.equal(detected.zed.path, zedExe);
 

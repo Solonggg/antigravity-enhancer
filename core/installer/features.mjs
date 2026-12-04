@@ -68,7 +68,7 @@ export const FEATURE_GROUPS = Object.freeze({
   },
   openIn: {
     id: 'openIn',
-    label: '右键打开文件引用（IDEA / Finder / Zed / VS Code / Cursor）',
+    label: '右键打开文件引用（IDEA / Finder / Zed / VS Code / Grok Build）',
     configKeys: ['openIn'],
     sparsePaths: [
       '/core/styles/42-open-in.css',

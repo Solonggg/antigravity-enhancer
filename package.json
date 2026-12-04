@@ -1,7 +1,7 @@
 {
   "name": "antigravity-enhancer",
-  "version": "0.2.3",
-  "description": "Zero-patch local CDP enhancement suite for Google Antigravity: complete Chinese UI localization, local session status & token stats, right-click Open In (IDEA / Finder / Zed / VS Code / Cursor), top-bar pinned UI plugins, prompt suggestions, and native Settings panel.",
+  "version": "0.2.4",
+  "description": "Zero-patch local CDP enhancement suite for Google Antigravity: complete Chinese UI localization, local session status & token stats, right-click Open In (IDEA / Finder / Zed / VS Code / Grok Build), top-bar pinned UI plugins, prompt suggestions, and native Settings panel.",
   "type": "module",
   "license": "MIT",
   "engines": {

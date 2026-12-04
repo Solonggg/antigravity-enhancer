@@ -122,7 +122,7 @@ test('sanitizeConfigPatch validates whitelisted fields, sanitizes openIn, and bl
   assert.equal(next.modules.theme, undefined, 'removed theme module must be ignored');
   assert.equal(next.modules.sshRemote, undefined, 'removed sshRemote module must be ignored');
   assert.equal(next.modules.injectedUnknownModule, undefined);
-  assert.deepEqual(next.openIn.targets, ['idea', 'zed', 'cursor']);
+  assert.deepEqual(next.openIn.targets, ['idea', 'zed', 'grok-build']);
   assert.equal(next.openIn.ideaPath, '/Applications/IntelliJ IDEA.app');
   assert.deepEqual(next.openIn.customTargets, baseCfg.openIn.customTargets);
 
@@ -469,6 +469,271 @@ test('60-i18n-engine handles Antigravity 2.35.1 labels, newly added rules, short
   vm.runInContext(`const __AG_BOOT_PAYLOAD__2 = globalThis.__AG_BOOT_PAYLOAD__;\n${code.replace('})(__AG_BOOT_PAYLOAD__);', '})(__AG_BOOT_PAYLOAD__2);')}`, sandbox);
   assert.equal(textNodes[0].nodeValue, 'Prevent sleep');
   assert.equal(shadowTextNode.nodeValue, 'Agent Settings', 'Shadow DOM text nodes must restore when i18n disabled');
+});
+
+test('60-i18n-engine covers Antigravity v2.36.0–v2.38.0 dictionary, dynamic, contextual, and isolation rules', () => {
+  const i18nDict = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, 'core', 'i18n.json'), 'utf8'));
+  const code = ['00-head.js', '60-i18n-engine.js', '90-tail.js']
+    .map((f) => fs.readFileSync(path.join(ROOT_DIR, 'core', 'runtime', f), 'utf8'))
+    .join('\n');
+
+  const mkEl = (attrs = {}, extra = {}) => {
+    const map = new Map(Object.entries(attrs));
+    const el = {
+      nodeType: 1,
+      tagName: 'DIV',
+      classList: { contains: () => false },
+      closest: () => null,
+      matches: () => false,
+      getAttribute: (k) => (map.has(k) ? map.get(k) : null),
+      setAttribute: (k, v) => map.set(k, String(v)),
+      removeAttribute: (k) => map.delete(k),
+      hasAttribute: (k) => map.has(k),
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      ...extra
+    };
+    return el;
+  };
+
+  const makeNode = (text, parent = mkEl()) => {
+    const n = { nodeType: 3, nodeValue: text, parentElement: parent };
+    if (!parent.childNodes) parent.childNodes = [n];
+    return n;
+  };
+
+  const plainNodes = [
+    // v2.36.0
+    '3 replies',
+    '12+ matches',
+    'Scroll to Bottom (4 unread)',
+    'Reply in thread to Alice',
+    'You reacted with thumbs up',
+    'Maximum 10 attachments reached',
+    'Show in Sidebar (2/5)',
+    'Forked from main',
+    'Network Secrets',
+    // v2.37.0
+    'Add & apply Dracula',
+    'Enable & apply Catppuccin',
+    'Edit Daily Digest in chat',
+    'Retry loading sign-in for GitHub',
+    "Couldn't load Google Docs link title",
+    'Set up remote automation in chat',
+    // v2.38.0
+    '2 banked resets available',
+    'Use banked reset (1 left)',
+    'Import cookies from Chrome (Default)',
+    'Trust folders in my-repo?',
+    'Always allow Finder (still asks before deleting or sending)',
+    'Upload demo-skill to Remote',
+    'Live tab of Google',
+    'Verified by Antigravity',
+    'Sensitive action confirmation',
+    'This project is in Restricted Mode',
+    'Rate call',
+    'Delete all Cloud Agents data?',
+    // v2.35.1 model availability, deprecation, truncation, ellipsis preservation
+    'Use Gemini 4 Neon for better quality with lower quota usage. Leaving on Dec 15, 2026.',
+    '... 42 more lines, truncated for display.',
+    'Show 3 more',
+    'Show 3 more…',
+    // Protected paths & slash commands
+    '/plan',
+    'file:///Users/dev/Settings'
+  ].map((s) => makeNode(s));
+
+  // Contextual nodes
+  const feedsEl = mkEl({ 'data-testid': 'feeds-button' }, {
+    closest: (sel) => (sel.includes('feeds-button') ? {} : null)
+  });
+  const feedsNode = makeNode('Feeds', feedsEl);
+
+  const credModalEl = mkEl({}, {
+    closest: (sel) => (sel.includes('credential-modal') ? {} : null)
+  });
+  const credEnvNode = makeNode('Env var', credModalEl);
+
+  const modelMenuEl = mkEl({}, {
+    closest: (sel) => (sel.includes('model-selector-panel') ? {} : null)
+  });
+  const modelNewNode = makeNode('New', modelMenuEl);
+
+  const bankedDescEl = mkEl({ 'data-testid': 'banked-reset-confirm-description' }, {
+    closest: (sel) => (sel.includes('banked-reset-confirm-description') ? {} : null)
+  });
+  const bankedPartNode = makeNode('soonest-expiring banked reset', bankedDescEl);
+
+  const trustBtnEl = mkEl({ 'data-testid': 'folder-trust-btn' }, {
+    closest: (sel) => (sel.includes('folder-trust-btn') ? {} : null)
+  });
+  const trustBtnNode = makeNode('Trust', trustBtnEl);
+
+  const iconFontEl = mkEl({}, {
+    matches: (sel) => sel.includes('.google-symbols'),
+    closest: (sel) => (sel.includes('.google-symbols') ? {} : null)
+  });
+  const iconFontNode = makeNode('comment', iconFontEl);
+
+  const attrEls = [
+    mkEl({ 'data-testid': 'credential-rotate-api', 'aria-label': 'Replace OPENAI_API_KEY' }),
+    mkEl({ 'data-testid': 'plugin-theme-apply', 'aria-label': 'Apply Dracula' }),
+    mkEl({ 'data-testid': 'coordinator-icon-option-rocket', 'aria-label': 'Rocket' }),
+    mkEl({ role: 'radiogroup', 'aria-label': 'Icon' })
+  ];
+
+  const allWalkNodes = [
+    ...attrEls,
+    ...plainNodes,
+    feedsNode,
+    credEnvNode,
+    modelNewNode,
+    bankedPartNode,
+    trustBtnNode,
+    iconFontEl,
+    iconFontNode
+  ];
+
+  const headChildren = [];
+  const headEl = { appendChild(el) { el.parentNode = headEl; headChildren.push(el); } };
+  const fakeDoc = {
+    head: headEl,
+    body: mkEl({}, { tagName: 'BODY', style: { removeProperty() {} } }),
+    hidden: false,
+    documentElement: { style: { removeProperty() {} }, setAttribute() {}, getAttribute: () => null, removeAttribute() {} },
+    getElementById: (id) => headChildren.find((e) => e.id === id) || null,
+    createElement: (tag) => ({
+      tagName: tag.toUpperCase(),
+      id: '',
+      textContent: '',
+      style: {},
+      setAttribute() {},
+      removeAttribute() {},
+      remove() {}
+    }),
+    getElementsByTagName: (t) => (t === 'head' ? [headEl] : []),
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    createTreeWalker: (_root, _what, filter) => {
+      let idx = -1;
+      return {
+        currentNode: null,
+        nextNode() {
+          while (idx + 1 < allWalkNodes.length) {
+            idx += 1;
+            const n = allWalkNodes[idx];
+            const verdict = filter && filter.acceptNode ? filter.acceptNode(n) : 1;
+            if (verdict === 2 && n === iconFontEl) {
+              // Simulate TreeWalker FILTER_REJECT skipping child iconFontNode
+              idx += 1;
+              continue;
+            }
+            if (verdict === 1) {
+              this.currentNode = n;
+              return true;
+            }
+          }
+          return false;
+        }
+      };
+    },
+    addEventListener() {},
+    removeEventListener() {}
+  };
+
+  const sandbox = {
+    location: { pathname: '/', href: 'http://127.0.0.1/', search: '' },
+    navigator: { platform: 'MacIntel', onLine: true },
+    history: { pushState() {}, replaceState() {} },
+    addEventListener() {},
+    removeEventListener() {},
+    setInterval: () => 1,
+    clearInterval() {},
+    setTimeout: () => 1,
+    clearTimeout() {},
+    requestAnimationFrame: () => 1,
+    document: fakeDoc,
+    NodeFilter: { SHOW_ELEMENT: 1, SHOW_TEXT: 4, FILTER_ACCEPT: 1, FILTER_REJECT: 2, FILTER_SKIP: 3 },
+    MutationObserver: class { observe() {} disconnect() {} },
+    __AG_BOOT_PAYLOAD__: {
+      version: '0.2.3-test',
+      platform: 'darwin',
+      enabled: true,
+      cssText: '',
+      customCss: '',
+      i18nDict,
+      modules: { i18n: true, metrics: false, openIn: false, promptSuggestions: false, deadlockHealer: false, zoomShortcuts: false },
+      selectors: {},
+      userConfig: { modules: { i18n: true } },
+      customJs: ''
+    }
+  };
+  sandbox.window = sandbox;
+  sandbox.top = sandbox;
+  vm.createContext(sandbox);
+  vm.runInContext(`const __AG_BOOT_PAYLOAD__ = globalThis.__AG_BOOT_PAYLOAD__;\n${code}`, sandbox);
+
+  const expected = [
+    '3 条回复',
+    '12+ 个匹配项',
+    '滚动到底部 (4 条未读)',
+    '在讨论串中回复 Alice',
+    '您回应了 赞',
+    '已达到最大附件数量限制 (10 个)',
+    '在侧边栏中显示 (2/5)',
+    '分支自 main',
+    '网络密钥',
+    '添加并应用 Dracula',
+    '启用并应用 Catppuccin',
+    '在对话中编辑 Daily Digest',
+    '重试加载 GitHub 的登录',
+    '无法加载 Google Docs 链接标题',
+    '在对话中设置远程自动化',
+    '2 次可用储备重置',
+    '使用储备重置（剩余 1 次）',
+    '从 Chrome 导入 Cookie (Default)',
+    '信任 my-repo 中的文件夹？',
+    '始终允许 Finder（删除或发送前仍会询问）',
+    '将 demo-skill 上传到远程',
+    'Google 的实时标签页',
+    '已由 Antigravity 验证',
+    '敏感操作确认',
+    '此项目处于受限模式',
+    '评价通话',
+    '删除所有 Cloud Agents 数据？',
+    '建议使用 Gemini 4 Neon，以更低的配额消耗获得更佳质量。将于 2026 年 12 月 15 日下线。',
+    '... 还有 42 行，已截断显示。',
+    '显示另外 3 个',
+    '显示另外 3 个…',
+    '/plan',
+    'file:///Users/dev/Settings'
+  ];
+  for (let i = 0; i < expected.length; i++) {
+    assert.equal(plainNodes[i].nodeValue, expected[i], `mismatch at index ${i}`);
+  }
+
+  assert.equal(feedsNode.nodeValue, '动态');
+  assert.equal(credEnvNode.nodeValue, '环境变量');
+  assert.equal(modelNewNode.nodeValue, '新');
+  assert.equal(bankedPartNode.nodeValue, '最快过期的储备重置');
+  assert.equal(trustBtnNode.nodeValue, '信任');
+  assert.equal(iconFontNode.nodeValue, 'comment', 'icon font ligature text must never be translated');
+
+  assert.equal(attrEls[0].getAttribute('aria-label'), '替换 OPENAI_API_KEY');
+  assert.equal(attrEls[1].getAttribute('aria-label'), '应用 Dracula');
+  assert.equal(attrEls[2].getAttribute('aria-label'), '火箭');
+  assert.equal(attrEls[3].getAttribute('aria-label'), '图标');
+
+  // Disabling i18n cleanly restores all newly translated text & attributes back to English
+  sandbox.__AG_BOOT_PAYLOAD__.modules.i18n = false;
+  vm.runInContext(
+    `const __AG_BOOT_PAYLOAD__3 = globalThis.__AG_BOOT_PAYLOAD__;\n${code.replace('})(__AG_BOOT_PAYLOAD__);', '})(__AG_BOOT_PAYLOAD__3);')}`,
+    sandbox
+  );
+  assert.equal(plainNodes[0].nodeValue, '3 replies');
+  assert.equal(plainNodes[15].nodeValue, '2 banked resets available');
+  assert.equal(feedsNode.nodeValue, 'Feeds');
+  assert.equal(bankedPartNode.nodeValue, 'soonest-expiring banked reset');
 });
 
 test('75-settings-ui uses manual popovers inside settings dialog, updates worker status in place, and defers rerender while menu is open', () => {

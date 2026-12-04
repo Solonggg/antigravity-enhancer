@@ -41,7 +41,7 @@ test('core/i18n.json is valid JSON with expanded localization coverage and prote
   const raw = fs.readFileSync(dictPath, 'utf8');
   const dict = JSON.parse(raw);
   const keys = Object.keys(dict);
-  assert.ok(keys.length >= 5000, `Expected >= 5000 i18n entries, found ${keys.length}`);
+  assert.ok(keys.length >= 5800, `Expected >= 5800 i18n entries, found ${keys.length}`);
   assert.equal(typeof dict['Settings'], 'string');
   for (const keepEn of [
     'Minimal',
@@ -55,7 +55,10 @@ test('core/i18n.json is valid JSON with expanded localization coverage and prote
     'Orchestrator',
     'Orchestrator (Carbon)',
     'Orchestrator (Argon)',
-    'Antigravity'
+    'Antigravity',
+    'Data Agent Kit',
+    'Chrome DevTools',
+    'Google Workspace'
   ]) {
     assert.equal(
       Object.prototype.hasOwnProperty.call(dict, keepEn),

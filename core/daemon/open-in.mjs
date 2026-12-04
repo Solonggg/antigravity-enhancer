@@ -76,16 +76,43 @@ export const OPEN_IN_PRESETS = Object.freeze([
     appBundles: Object.freeze(['/Applications/Visual Studio Code.app', 'Applications/Visual Studio Code.app'])
   }),
   Object.freeze({
-    id: 'cursor',
-    name: 'Cursor',
-    labelZh: '在 Cursor 中打开',
-    labelEn: 'Open in Cursor',
+    id: 'grok-build',
+    name: 'Grok Build',
+    labelZh: '在 Grok Build 中打开',
+    labelEn: 'Open in Grok Build',
     kind: 'vscode',
-    cliNames: Object.freeze(['cursor']),
-    extraCliPaths: Object.freeze(['/Applications/Cursor.app/Contents/Resources/app/bin/cursor']),
-    appBundles: Object.freeze(['/Applications/Cursor.app', 'Applications/Cursor.app'])
+    cliNames: Object.freeze(['grok-build', 'cursor']),
+    extraCliPaths: Object.freeze([
+      '/Applications/Grok Build.app/Contents/Resources/app/bin/grok-build',
+      '/Applications/Grok Build.app/Contents/Resources/app/bin/cursor',
+      '/Applications/Grok Build.app/Contents/Resources/app/bin/code',
+      'Applications/Grok Build.app/Contents/Resources/app/bin/grok-build',
+      'Applications/Grok Build.app/Contents/Resources/app/bin/cursor',
+      'Applications/Grok Build.app/Contents/Resources/app/bin/code',
+      '/Applications/Cursor.app/Contents/Resources/app/bin/cursor',
+      '/Applications/Cursor.app/Contents/Resources/app/bin/code',
+      'Applications/Cursor.app/Contents/Resources/app/bin/cursor',
+      'Applications/Cursor.app/Contents/Resources/app/bin/code'
+    ]),
+    appBundles: Object.freeze([
+      '/Applications/Grok Build.app',
+      'Applications/Grok Build.app',
+      '/Applications/Cursor.app',
+      'Applications/Cursor.app'
+    ])
   })
 ]);
+
+export const OPEN_IN_TARGET_ALIASES = Object.freeze({
+  cursor: 'grok-build'
+});
+
+export function canonicalizeOpenInTargetId(rawId) {
+  if (typeof rawId !== 'string') return '';
+  const trimmed = rawId.trim();
+  if (!trimmed) return '';
+  return OPEN_IN_TARGET_ALIASES[trimmed] || trimmed;
+}
 
 export const OPEN_IN_PRESET_MAP = new Map(OPEN_IN_PRESETS.map((p) => [p.id, p]));
 
@@ -154,7 +181,7 @@ function isValidIdeaPath(raw) {
 function normalizeCustomTargets(rawList) {
   if (!Array.isArray(rawList)) return [];
   const out = [];
-  const seen = new Set(OPEN_IN_TARGET_IDS);
+  const seen = new Set([...OPEN_IN_TARGET_IDS, ...Object.keys(OPEN_IN_TARGET_ALIASES)]);
   for (const item of rawList) {
     if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
     if (item.enabled === false) continue;
@@ -188,12 +215,13 @@ export function normalizeOpenInConfig(rawOpenIn = null) {
     targets = [];
     const seen = new Set();
     for (const item of src.targets) {
-      const id =
+      const rawId =
         typeof item === 'string'
           ? item.trim()
           : item && typeof item === 'object' && item.enabled !== false && typeof item.id === 'string'
           ? item.id.trim()
           : '';
+      const id = canonicalizeOpenInTargetId(rawId);
       if (id && OPEN_IN_BUILTIN_MAP.has(id) && !seen.has(id)) {
         seen.add(id);
         targets.push(id);
@@ -249,7 +277,7 @@ export function sanitizeOpenInPatch(currentOpenIn, patchOpenIn) {
     const clean = [];
     const seen = new Set();
     for (const rawId of patchOpenIn.targets) {
-      const id = typeof rawId === 'string' ? rawId.trim() : '';
+      const id = canonicalizeOpenInTargetId(rawId);
       if (id && OPEN_IN_BUILTIN_MAP.has(id) && !seen.has(id)) {
         seen.add(id);
         clean.push(id);
@@ -430,11 +458,21 @@ function getWindowsPresetExtraPaths(presetId, { localAppData, programFiles, prog
       path.win32.join(programFilesX86, 'Microsoft VS Code', 'bin', 'code.cmd')
     ];
   }
-  if (presetId === 'cursor') {
+  if (presetId === 'grok-build') {
     return [
+      path.win32.join(localAppData, 'Programs', 'Grok Build', 'Grok Build.exe'),
+      path.win32.join(localAppData, 'Programs', 'Grok Build', 'resources', 'app', 'bin', 'grok-build.cmd'),
+      path.win32.join(localAppData, 'Programs', 'Grok Build', 'resources', 'app', 'bin', 'cursor.cmd'),
+      path.win32.join(localAppData, 'Programs', 'grok-build', 'Grok Build.exe'),
+      path.win32.join(localAppData, 'Programs', 'grok-build', 'resources', 'app', 'bin', 'grok-build.cmd'),
+      path.win32.join(programFiles, 'Grok Build', 'Grok Build.exe'),
+      path.win32.join(programFiles, 'Grok Build', 'resources', 'app', 'bin', 'grok-build.cmd'),
+      path.win32.join(programFiles, 'Grok Build', 'resources', 'app', 'bin', 'cursor.cmd'),
       path.win32.join(localAppData, 'Programs', 'cursor', 'Cursor.exe'),
+      path.win32.join(localAppData, 'Programs', 'cursor', 'resources', 'app', 'bin', 'grok-build.cmd'),
       path.win32.join(localAppData, 'Programs', 'cursor', 'resources', 'app', 'bin', 'cursor.cmd'),
       path.win32.join(programFiles, 'cursor', 'Cursor.exe'),
+      path.win32.join(programFiles, 'cursor', 'resources', 'app', 'bin', 'grok-build.cmd'),
       path.win32.join(programFiles, 'cursor', 'resources', 'app', 'bin', 'cursor.cmd')
     ];
   }
@@ -457,8 +495,10 @@ function resolveWindowsSiblingExe(presetId, cliPath, existsSyncFn) {
   const candidates = [];
   if (presetId === 'vscode') {
     candidates.push(path.win32.resolve(dir, '..', 'Code.exe'));
-  } else if (presetId === 'cursor') {
+  } else if (presetId === 'grok-build') {
     candidates.push(
+      path.win32.resolve(dir, '..', '..', '..', 'Grok Build.exe'),
+      path.win32.resolve(dir, '..', 'Grok Build.exe'),
       path.win32.resolve(dir, '..', '..', '..', 'Cursor.exe'),
       path.win32.resolve(dir, '..', 'Cursor.exe')
     );
@@ -547,7 +587,8 @@ export function resolvePresetAppBundle(
   { existsSyncFn = fs.existsSync, homeDir = os.homedir(), platform = process.platform } = {}
 ) {
   if (platform !== 'darwin') return null;
-  const preset = OPEN_IN_PRESET_MAP.get(presetId);
+  const canonicalId = canonicalizeOpenInTargetId(presetId);
+  const preset = OPEN_IN_PRESET_MAP.get(canonicalId);
   if (!preset || !Array.isArray(preset.appBundles)) return null;
   for (const rawBundle of preset.appBundles) {
     const candidate = rawBundle.startsWith('/') ? rawBundle : path.posix.join(homeDir, rawBundle);
@@ -566,18 +607,19 @@ export function resolvePresetLauncher(
     platform = process.platform
   } = {}
 ) {
-  const preset = OPEN_IN_PRESET_MAP.get(presetId);
+  const canonicalId = canonicalizeOpenInTargetId(presetId);
+  const preset = OPEN_IN_PRESET_MAP.get(canonicalId);
   if (!preset) {
     return { bin: null, appBundle: null, isCliScript: false };
   }
 
   const effectiveEnvPath = getEffectiveEnvPath(envPath, env);
-  const appBundle = resolvePresetAppBundle(presetId, { existsSyncFn, homeDir, platform });
+  const appBundle = resolvePresetAppBundle(canonicalId, { existsSyncFn, homeDir, platform });
 
   for (const cliPath of collectCliCandidates(preset.cliNames || [], effectiveEnvPath, { platform })) {
     if (existsSyncFn(cliPath)) {
       if (platform === 'win32') {
-        const siblingExe = resolveWindowsSiblingExe(presetId, cliPath, existsSyncFn);
+        const siblingExe = resolveWindowsSiblingExe(canonicalId, cliPath, existsSyncFn);
         if (siblingExe) {
           return { bin: siblingExe, appBundle: null, isCliScript: false };
         }
@@ -588,7 +630,7 @@ export function resolvePresetLauncher(
 
   if (platform === 'win32') {
     const winDirs = getWindowsEnvDirs(homeDir, env);
-    for (const extra of getWindowsPresetExtraPaths(presetId, winDirs)) {
+    for (const extra of getWindowsPresetExtraPaths(canonicalId, winDirs)) {
       if (existsSyncFn(extra)) {
         return { bin: extra, appBundle: null, isCliScript: isWindowsBatchFile(extra) };
       }
@@ -597,7 +639,8 @@ export function resolvePresetLauncher(
   }
 
   if (Array.isArray(preset.extraCliPaths)) {
-    for (const extra of preset.extraCliPaths) {
+    for (const rawExtra of preset.extraCliPaths) {
+      const extra = rawExtra.startsWith('/') ? rawExtra : path.posix.join(homeDir, rawExtra);
       if (existsSyncFn(extra)) {
         return { bin: extra, appBundle, isCliScript: false };
       }
@@ -774,11 +817,12 @@ export function buildOpenCommand(
   }
 
   if (targetConfig.type === 'preset') {
-    const preset = OPEN_IN_PRESET_MAP.get(targetConfig.id);
+    const canonicalId = canonicalizeOpenInTargetId(targetConfig.id);
+    const preset = OPEN_IN_PRESET_MAP.get(canonicalId);
     if (!preset) {
       return { ok: false, error: `未知的预设编辑器: ${targetConfig.id}` };
     }
-    const resolved = resolvePresetLauncher(targetConfig.id, {
+    const resolved = resolvePresetLauncher(canonicalId, {
       existsSyncFn,
       homeDir,
       envPath,
@@ -894,7 +938,7 @@ export async function executeOpenAction(
   }
 
   const cfg = normalizeOpenInConfig(openInConfig);
-  const targetId = typeof payload.targetId === 'string' ? payload.targetId.trim() : '';
+  const targetId = canonicalizeOpenInTargetId(payload.targetId);
   const activeTargets = resolveActiveOpenInTargets(cfg, { platform });
   const targetConfig = activeTargets.find((t) => t.id === targetId);
   if (!targetConfig) {

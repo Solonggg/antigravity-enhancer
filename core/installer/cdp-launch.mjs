@@ -25,7 +25,7 @@ function readEnhancerPkgVersion() {
       }
     }
   } catch {}
-  return '0.2.3';
+  return '0.2.4';
 }
 
 export const CDP_RELAUNCH_GUARD_FILE = path.join(os.tmpdir(), 'ag-enhancer-cdp-relaunch-guard.json');

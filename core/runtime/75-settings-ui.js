@@ -99,7 +99,7 @@
     { id: 'finder', name: 'Finder' },
     { id: 'zed', name: 'Zed' },
     { id: 'vscode', name: 'VS Code' },
-    { id: 'cursor', name: 'Cursor' }
+    { id: 'grok-build', name: 'Grok Build' }
   ];
 
   function cleanupEnhancerSettingsDom() {
@@ -197,7 +197,7 @@
         update: (() => {
           const curTag = (() => {
             const m = String(PATCH_VERSION || '').match(/^(\d+\.\d+(?:\.\d+)?)/);
-            return m ? 'v' + m[1] : 'v0.2.3';
+            return m ? 'v' + m[1] : 'v0.2.4';
           })();
           const saved =
             window.__ag_settings_update_state && typeof window.__ag_settings_update_state === 'object'
@@ -242,7 +242,7 @@
 
       function getShortVersionTag() {
         const m = String(PATCH_VERSION || '').match(/^(\d+\.\d+(?:\.\d+)?)/);
-        return m ? 'v' + m[1] : 'v0.2.3';
+        return m ? 'v' + m[1] : 'v0.2.4';
       }
 
       function getDictCountLabel() {

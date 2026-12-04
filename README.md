@@ -15,11 +15,11 @@
 
 <p>
   不修改安装包、不覆盖原生配色、<strong>默认零外联</strong>（仅手动点击在线更新时直连 GitHub 官方仓库并校验 SHA-256）。<br>
-  通过本地 <code>127.0.0.1</code> CDP 实时注入 5,200+ 词条中文汉化、本地四态会话统计、右键外部打开、顶部栏固定 UI 插件与原生设置面板。
+  通过本地 <code>127.0.0.1</code> CDP 实时注入 5,800+ 词条中文汉化、本地四态会话统计、右键外部打开、顶部栏固定 UI 插件与原生设置面板。
 </p>
 
 <p>
-  <img src="https://img.shields.io/static/v1?label=Antigravity&message=2.30.x%20~%202.36.0%2B&color=2B7FFF&labelColor=363636" alt="Antigravity 2.30.x ~ 2.36.0+">
+  <img src="https://img.shields.io/static/v1?label=Antigravity&message=2.30.x%20~%202.38.0%2B&color=2B7FFF&labelColor=363636" alt="Antigravity 2.30.x ~ 2.38.0+">
   <img src="https://img.shields.io/static/v1?label=Node.js&message=%3E%3D%2022.13.0&color=339933&labelColor=363636&logo=nodedotjs&logoColor=white" alt="Node.js >= 22.13.0">
   <img src="https://img.shields.io/static/v1?label=network&message=zero%20outbound&color=10B981&labelColor=363636" alt="Zero Outbound Network">
   <img src="https://img.shields.io/static/v1?label=platform&message=macOS%20%C2%B7%20Windows%20%C2%B7%20Linux&color=4B5563&labelColor=363636" alt="macOS · Windows · Linux">
@@ -30,9 +30,9 @@
 
 | 模块 | 核心能力 | 启用方式 |
 | :--- | :--- | :--- |
-| **中文界面汉化 (`i18n`)** | 内置 `5,200+` 词条、Shadow DOM 穿透、快捷键后缀/权限审批/配额提示/Swarm 动态翻译，`WeakMap` 原地替换，关闭即恢复英文 | 默认开启 |
+| **中文界面汉化 (`i18n`)** | 内置 `5,800+` 词条（同步至 Antigravity `2.38.0`）、Shadow DOM 穿透、快捷键后缀/权限审批/配额与储备重置/凭据/动态/工作区信任/Swarm 动态翻译，`WeakMap` 原地替换，关闭即恢复英文 | 默认开启 |
 | **本地会话状态与统计 (`metrics`)** | 仅读本地 SQLite 与日志：底部四态状态指示、Mono Slate 纵向用量与上下文拆解面板、官方配额条、每轮悬浮详情卡 | 默认开启 |
-| **右键外部打开 (`openIn`)** | 在回复中的文件链接/路径上右键，带品牌应用图标直接用 **IDEA / Finder / Zed / VS Code / Cursor** 打开并精准跳转行号，不影响左键 | 默认开启 |
+| **右键外部打开 (`openIn`)** | 在回复中的文件链接/路径上右键，带品牌应用图标直接用 **IDEA / Finder / Zed / VS Code / Grok Build** 打开并精准跳转行号，不影响左键 | 默认开启 |
 | **顶部栏固定插件 (`pinnedPlugins`)** | 将带侧边面板的 UI 插件固定到顶部栏 `⋮` 左侧（默认图标+名称轻标签，不自动固定），一键零闪烁展开/收起、子菜单图钉固定、右键/拖拽排序与窄屏 `+N` 自动收纳 | 默认开启 |
 | **原生设置面板** | 嵌入 **设置 → Antigravity增强**，继承原生浅/深色配色，支持单模块热启停与 SHA-256 校验在线一键热更新 | 默认内置 |
 | **实用修复 (`fixes`)** | 修复设置弹窗路由死锁、补充 `Cmd/Ctrl + -/=/0` 缩放快捷键与 `2.33.0+` 单图标冷启动 CDP 接力 | 默认开启 |
@@ -45,7 +45,7 @@
 
 ## 快速安装
 
-> **前置要求**：**Node.js >= 22.13.0**（见 [package.json](package.json)）与 Google Antigravity（`2.30.x` ~ `2.36.0+`）。插件仅部署至 `~/.gemini/antigravity/enhancer`，**不修改应用安装包**。
+> **前置要求**：**Node.js >= 22.13.0**（见 [package.json](package.json)）与 Google Antigravity（`2.30.x` ~ `2.38.0+`）。插件仅部署至 `~/.gemini/antigravity/enhancer`，**不修改应用安装包**。
 
 ### 命令行安装
 
@@ -60,7 +60,7 @@ node --disable-warning=ExperimentalWarning install.mjs doctor
 
 ### AI 一键安装
 
-将下面提示词发给 Antigravity、Claude Code、Codex 或 Cursor：
+将下面提示词发给 Antigravity、Claude Code、Codex 或 Grok Build：
 
 > 请读取 `https://github.com/Solonggg/antigravity-enhancer.git`，参考仓库内 `SKILL.md` 拉取 `core` 与 `user` 目录，运行 `node install.mjs install`、`node --disable-warning=ExperimentalWarning install.mjs doctor` 和 `verify` 完成安装并确认实时注入正常。
 
@@ -98,8 +98,8 @@ node install.mjs install --without metrics
 
 ### 1. 中文界面汉化（全面审计补全）
 
-- **5,200+ 精校词条**：在原 `1,937` 条核心词条基础上，逐类审计补全了设置页、MCP 与知识库、智能体、权限审批、语音、浏览器、密钥管理、Swarm 协作面板与主界面等 `3,300+` 条漏翻文案。
-- **Shadow DOM 穿透与智能回退**：自动监听并翻译已挂载与动态创建的 Shadow DOM 子树；支持全角/弯引号归一化回退、带快捷键后缀的标签/提示（如 `Settings (Cmd+,)`）、权限审批句式（如 `Yes, and always allow ...`）、列表展开提示及 Swarm 作用域状态。
+- **5,800+ 精校词条（同步至 `v2.38.0`）**：全面覆盖设置页、MCP 与插件市场描述、智能体、权限审批、语音通话评分、浏览器与 Cookie 导入、凭据/API 密钥、储备重置、工作区信任、动态（Feeds）、Swarm 协作面板与主界面。
+- **Shadow DOM 穿透与智能隔离**：自动监听并翻译已挂载与动态创建的 Shadow DOM 子树；内置字体图标、斜杠命令、侧边栏插件名与本地路径防误翻保护；支持全角/弯引号归一化回退、带快捷键后缀的标签/提示（如 `Settings (Cmd+,)`）、权限审批句式、分段 JSX 上下文与 Swarm 作用域状态。
 - **安全可逆**：保留模型名与思考档位原文（`Low` / `Medium` / `High` / `Extra High` / `Orchestrator` / `Antigravity`）；采用 `WeakMap` 原地更新文本节点，关闭开关即可即时还原英文（含 Shadow DOM）；支持通过 [user/i18n.override.json](user/i18n.override.json) 覆写自定义词条。
 
 ### 2. 顶部栏固定 UI 插件（`pinnedPlugins`）
@@ -113,7 +113,7 @@ node install.mjs install --without metrics
 ### 3. 右键打开文件引用 & 原生设置面板（`openIn`）
 
 - **被动拦截，不影响左键**：仅在用户右键点击回复中的 `file://` 链接、React 文件引用组件、代码块/文本中的本地绝对路径（支持 `#L10`、`#L10-L25`、`#L10C4`、`:42`、`:42:12`）或选中路径文本时弹出带完整应用图标的右键菜单；左键点击仍保持 Antigravity 原生行为。
-- **原生集成设置面板**：整合进 **设置 → Antigravity增强**，仅展示本机探测到的核心目标胶囊（`IDEA`、`Finder`、`Zed`、`VS Code`、`Cursor`），默认附带 `复制路径` / `复制路径:行号`，并内置 **插件更新** 卡片支持 SHA-256 校验的一键在线热更新（无需重启 Antigravity）。
+- **原生集成设置面板**：整合进 **设置 → Antigravity增强**，仅展示本机探测到的核心目标胶囊（`IDEA`、`Finder`、`Zed`、`VS Code`、`Grok Build`，兼容旧版 `Cursor` 安装与配置自动迁移），默认附带 `复制路径` / `复制路径:行号`，并内置 **插件更新** 卡片支持 SHA-256 校验的一键在线热更新（无需重启 Antigravity）。
 - **零 Shell 注入安全设计**：所有打开动作均通过 `execFile(bin, argsArray)` 离散参数数组执行，不经由 shell 拼接；严格校验本地绝对路径与磁盘存在性；高级自定义命令目标（`openIn.customTargets`）仅允许在本地 `user/config.json` 中配置，渲染端不可注入任意可执行命令。
 
 ![右键打开文件引用与原生设置面板](assets/open-in-and-settings.png)
@@ -209,12 +209,12 @@ node install.mjs build-manifest && npm run check && npm test && node install.mjs
 
 ## English Overview
 
-`antigravity-enhancer` is a 100% local, zero-outbound enhancement suite for Google Antigravity (`2.30.x` – `2.36.0+`) without modifying application bundles or overriding native themes (requires Node.js `>= 22.13.0`).
+`antigravity-enhancer` is a 100% local, zero-outbound enhancement suite for Google Antigravity (`2.30.x` – `2.38.0+`) without modifying application bundles or overriding native themes (requires Node.js `>= 22.13.0`).
 
 - **Local-First & On-Demand Hot Updates**: No theme overrides, no SSH Remote, and no background network polling—only local `127.0.0.1` CDP by default; manually click **Check Updates / Hot Update** in Settings or run `node install.mjs update` to pull SHA-256-verified updates directly from `Solonggg/antigravity-enhancer` without restarting Antigravity.
 - **Top-Bar Pinned UI Plugins (`pinnedPlugins`)**: Pin any `AUX_PANE` UI plugin next to the top-bar `⋮` menu via inline pin icons inside `⋮ → Plugins` or Settings (default `icon-label` flat style, empty by default). Supports zero-flash native Aux Pane toggling with live active highlight, right-click & drag reordering, and automatic narrow-window degradation (`icon-label` → `icon` → `+N` overflow).
-- **Expanded Chinese UI Localization (`i18n`)**: `5,200+` curated entries with Shadow DOM penetration, smart-quote fallback, shortcut-suffixed labels, permission prompts, and Swarm frame support—reversible in place via `WeakMap`.
-- **Right-Click Open In (`openIn`)**: Passive `contextmenu` menu with app icons on file links/paths in replies to open in `IDEA`, `Finder`, `Zed`, `VS Code`, or `Cursor` with line/column jumping (discrete `execFile` args, zero shell interpolation, left-click untouched).
+- **Expanded Chinese UI Localization (`i18n`)**: `5,800+` curated entries (synced through Antigravity `2.38.0`) with Shadow DOM penetration, icon-font/plugin-name/slash-command protection, smart-quote fallback, shortcut-suffixed labels, permission prompts, feeds/credentials/banked-resets/workspace-trust rules, and Swarm frame support—reversible in place via `WeakMap`.
+- **Right-Click Open In (`openIn`)**: Passive `contextmenu` menu with app icons on file links/paths in replies to open in `IDEA`, `Finder`, `Zed`, `VS Code`, or `Grok Build` (with legacy `Cursor` auto-migration & launcher fallback) with line/column jumping (discrete `execFile` args, zero shell interpolation, left-click untouched).
 - **Local Session Status & Usage Stats (`metrics`)**: Reads local SQLite & logs for the 4-state bottom status indicator, Mono Slate vertical usage & context breakdown cards with official model quota bars, and per-turn hover cards.
 - **Embedded Settings Panel & Opt-In Prompt Suggestions**: Manage all modules live under **Settings → Antigravity Enhancer** (`设置 → Antigravity增强`) with instant hot-reload to `user/config.json`.
 
